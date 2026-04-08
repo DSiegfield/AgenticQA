@@ -1,0 +1,17 @@
+import streamlit as st
+
+from models.models import GlobalSettings, LLMConfig
+
+
+def init_state():
+    if "app_config" not in st.session_state:
+        st.session_state.app_config = GlobalSettings(
+            agents={
+                "developer": LLMConfig(model="qwen2.5-coder:7b"),
+                "refactor": LLMConfig(model="qwen2.5-coder:7b"),
+                "hacker": LLMConfig(model="deepseek-r1:7b", temperature=0.7),
+                "judge": LLMConfig(model="phi3.5:latest", temperature=0.0)
+            }
+        )
+
+    return st.session_state.app_config

@@ -1,0 +1,124 @@
+import os
+import re
+import json
+from llm import judge_llm
+from models.models import SandboxResult
+from state import QAState, finish_iteration
+from utils.sandbox import run_tests
+from pydantic import BaseModel, Field
+
+class TestBreakdown(BaseModel):
+    edge_case: int = Field(description="Number of failed tests related to edge cases.")
+    security: int = Field(description="Number of failed tests related to security vulnerabilities.")
+    chaos: int = Field(description="Number of failed tests related to unexpected system behavior or chaos engineering.")
+
+class ArbitratorResponse(BaseModel):
+    """Structured report of test results, robustness scoring, and refactoring feedback."""
+    tests_passed: int
+    tests_failed: int
+    tests_error: int
+    robustness_score: int = Field(ge=0, le=100, description="Final score from 0 to 100 based on pass rate and penalties.")
+    breakdown: TestBreakdown
+    refactor_feedback: str = Field(description="Actionable feedback including failing tests, error messages, and 1-line fix hints.")
+
+ARBITRATOR_PROMPT = """
+You are the Arbitrator in an adversarial software system. Analyze the provided Pytest output to evaluate code quality and robustness.
+
+### Evaluation Rules:
+1. **Classification**: Categorize every failed test into one of these categories:
+   - Edge Cases: Issues with unusual but valid inputs.
+   - Boundary/Extreme: Issues with values at the limit of allowed ranges.
+   - Security: Vulnerabilities or lack of input sanitization.
+   - Bugs/Chaos: Logic errors, crashes, or unexpected system behavior.
+
+2. **Scoring Logic**:
+   - Start with a Base Score: (passed / total tests) * 100.
+   - Apply Penalties:
+     - Security Failure: -5 points each.
+     - Bug/Chaos: -3 points each.
+     - Edge Case: -2 points each.
+   - The final score cannot be lower than 0.
+
+3. **Feedback**: For each failing test, provide a concise summary including the error message and a one-line suggestion to fix it.
+
+### Pytest Output to Analyze:
+{output}
+"""
+
+
+def arbitrator(state: QAState):
+    if not state.code or not state.tests:
+        raise Exception("No tests provided")
+
+    sandbox_result: SandboxResult = run_tests(
+        solution_code=state.code,
+        test_code=state.tests,
+    )
+
+    # 1. Setup Structured Output
+    structured_llm = judge_llm.with_structured_output(ArbitratorResponse)
+
+    prompt = ARBITRATOR_PROMPT.format(
+        output=sandbox_result.failures_summary or sandbox_result.stdout
+    )
+
+    try:
+        # 2. Invoke (já retorna o objeto ArbitratorResponse)
+        parsed: ArbitratorResponse = structured_llm.invoke(prompt)
+        score = parsed.robustness_score
+    except Exception as e:
+        # 3. Fallback simplificado se o LLM falhar na validação
+        print(f"LLM Structure Error: {e}")
+        score = _fallback_score(sandbox_result)
+        # O fallback pode ser um dicionário ou objeto manual
+        parsed = None
+
+        # 4. Lógica de decisão
+    threshold = int(os.getenv("ROBUSTNESS_THRESHOLD", 95))
+
+    if score >= threshold:
+        status = "PASSED"
+    elif state.iteration >= state.max_iterations:
+        status = "MAX ITERATIONS REACHED"
+    else:
+        status = "ON GOING"
+
+    # Nota: Atualiza o state conforme necessário antes de chamar finish_iteration
+    return finish_iteration(state=state, result=sandbox_result, score=score)
+
+# ─────────────────────────────────────────────
+
+# Helpers
+
+# ─────────────────────────────────────────────
+
+def _parse_score(raw: str, sandbox_result: SandboxResult) -> dict:
+    cleaned = re.sub(r"```(?:json)?\n?", "", raw).strip().rstrip("`")
+    cleaned = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.DOTALL).strip()
+
+
+    match = re.search(r"\{.*\}", cleaned, re.DOTALL)
+    if match:
+        try:
+            return json.loads(match.group(0))
+        except json.JSONDecodeError:
+            return {}
+
+    return {}
+
+def _fallback_score(sandbox_result: SandboxResult) -> int:
+    total = (
+    sandbox_result.tests_passed +
+    sandbox_result.tests_failed +
+    sandbox_result.tests_error
+    )
+
+    if total == 0:
+        return 0
+
+    return int((sandbox_result.tests_passed / total) * 100)
+
+def route_after_arbitrator(state: QAState) -> str:
+    if state.status in ("PASSED", "MAX ITERATIONS REACHED"):
+        return "chronicler"
+    return "error_analyst"

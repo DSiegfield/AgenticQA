@@ -1,0 +1,148 @@
+import os
+import re
+import json
+from llm import judge_llm
+from models.models import SandboxResult
+from state import QAState, finish_iteration
+from executers.sandbox import run_tests
+
+ARBITRATOR_PROMPT = """
+You are the Arbitrator in an adversarial software system.
+
+You receive pytest output from a sandbox.
+
+Your job:
+
+1. Extract:
+
+   * total tests
+   * passed
+   * failed
+   * errors
+   
+2. Classify failures into:
+
+   * Edge Cases Inputs
+   * Extreme Inputs
+   * Security Inputs
+   * Bugs
+   
+3. Compute a robustness score (0–100)
+
+Rules:
+
+* Base score = (passed / total) * 100
+* Deduct:
+  Security: -5 each
+  Bugs: -3 each
+  Edge Cases: -2 each
+  Extreme Inputs: -1 each
+* Min score = 0
+
+4. Generate actionable feedback for refactoring:
+
+* list failing tests
+* include error message
+* include 1-line fix hint
+
+Pytest output:
+{output}
+
+Return ONLY JSON:
+{{
+"tests_passed": int,
+"tests_failed": int,
+"tests_error": int,
+"robustness_score": int,
+"breakdown": {{
+"edge_case": int,
+"boundary": int,
+"security": int,
+"chaos": int
+}},
+"refactor_feedback": "string"
+}}
+"""
+
+def arbitrator(state: QAState):
+    # 🧪 Run sandbox
+    if not state.code or not state.tests:
+        raise Exception("No tests provided")
+
+    sandbox_result: SandboxResult = run_tests(
+        solution_code=state.code,
+        test_code=state.tests,
+    )
+
+    # 🤖 Send logs to LLM
+    prompt = ARBITRATOR_PROMPT.format(
+        output=sandbox_result.failures_summary or sandbox_result.stdout
+    )
+
+    raw = judge_llm.invoke(prompt)
+
+    parsed = _parse_score(raw, sandbox_result)
+
+    # 🛟 fallback se LLM falhar
+    if not parsed:
+        score = _fallback_score(sandbox_result)
+        parsed = {
+            "tests_passed": sandbox_result.tests_passed,
+            "tests_failed": sandbox_result.tests_failed,
+            "tests_error": sandbox_result.tests_error,
+            "robustness_score": score,
+            "breakdown": {
+                "edge_case": 0,
+                "boundary": 0,
+                "security": 0,
+                "chaos": 0
+            },
+            "refactor_feedback": sandbox_result.failures_summary or "Unknown failure"
+        }
+
+    # 🎯 decidir status
+    if int(parsed["robustness_score"]) >= int(os.getenv("ROBUSTNESS_THRESHOLD", 95)):
+        status = "PASSED"
+    elif state.iteration >= state.max_iterations:
+        status = "MAX ITERATIONS REACHED"
+    else:
+        status = "ON GOING"
+
+    return finish_iteration(state=state,result=sandbox_result, score=int(parsed["robustness_score"]))
+
+# ─────────────────────────────────────────────
+
+# Helpers
+
+# ─────────────────────────────────────────────
+
+def _parse_score(raw: str, sandbox_result: SandboxResult) -> dict:
+    cleaned = re.sub(r"```(?:json)?\n?", "", raw).strip().rstrip("`")
+    cleaned = re.sub(r"<think>.*?</think>", "", cleaned, flags=re.DOTALL).strip()
+
+
+    match = re.search(r"\{.*\}", cleaned, re.DOTALL)
+    if match:
+        try:
+            return json.loads(match.group(0))
+        except json.JSONDecodeError:
+            return {}
+
+    return {}
+
+def _fallback_score(sandbox_result: SandboxResult) -> int:
+    total = (
+    sandbox_result.tests_passed +
+    sandbox_result.tests_failed +
+    sandbox_result.tests_error
+    )
+
+    if total == 0:
+        return 0
+
+    return int((sandbox_result.tests_passed / total) * 100)
+
+def route_after_arbitrator(state: QAState) -> str:
+    if state.status in ("ON GOING", "MAX ITERATIONS REACHED"):
+        return "chronicler"
+    return "refactor"
