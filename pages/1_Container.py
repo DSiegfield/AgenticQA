@@ -4,12 +4,9 @@ from pathlib import Path
 import subprocess
 
 from FE_state import init_state
-from models.models import GlobalSettings
-
 
 st.set_page_config(page_title="Container Control", layout="wide")
-
-conf = init_state()
+state = init_state()
 
 st.title("🚀 Container Config")
 st.title("🛠️ Container Control Center")
@@ -41,11 +38,10 @@ def on_engine_change():
 runtime = st.selectbox(
     "SANDBOX_RUNTIME",
     ["Podman", "Docker"],
-    index=0 if conf.sandbox.engine == "Podman" else 1,
+    index=0 if state.sandbox.engine == "Podman" else 1,
     key="runtime",
     on_change=on_engine_change
 )
-
 
 # Inicializa imagens se não existir
 if "images" not in st.session_state:
@@ -66,7 +62,7 @@ with st.form("execution_form"):
 
     timeout = st.number_input(
         "SANDBOX_TIMEOUT (segundos)",
-        value=int(conf.sandbox.timeout),
+        value=int(state.sandbox.timeout),
         step=1
     )
 
@@ -93,10 +89,10 @@ if submit_exec:
 
     else:
         # Atualiza config global
-        conf.sandbox.engine = runtime
-        conf.sandbox.timeout = int(timeout)
-        conf.sandbox.source_code_path = path
-        conf.sandbox.image = selected_image
+        state.sandbox.engine = runtime
+        state.sandbox.timeout = int(timeout)
+        state.sandbox.source_code_path = path
+        state.sandbox.image = selected_image
 
         st.success("✅ Configurações atualizadas com sucesso!")
 

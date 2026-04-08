@@ -11,4 +11,5 @@ dependencies = [
     "langgraph>=1.1.4",
     "langgraph-checkpoint-sqlite>=3.0.3",
     "streamlit>=1.56.0",
+    "streamlit-agraph>=0.0.45",
 ]

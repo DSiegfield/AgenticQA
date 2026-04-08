@@ -28,3 +28,18 @@ judge_llm = ChatOllama(
     model="phi3.5:latest",
     format="json"    # Força o output em JSON para o Grafo ler fácil
 )
+
+def build_llm(cfg):
+    return ChatOllama(
+        model=cfg.model,
+        temperature=cfg.temperature,
+        num_ctx=cfg.num_ctx,
+        top_k=cfg.top_k,
+        top_p=cfg.top_p
+    )
+
+
+# llms = {
+#     name: build_llm(cfg)
+#     for name, cfg in conf.agents.items()
+# }
