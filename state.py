@@ -2,7 +2,9 @@ import os
 from pathlib import Path
 from typing import Optional, List, Dict, Literal
 from pydantic import BaseModel, Field, model_validator
-from models.models import Agents, IterationRecord, SandboxResult
+
+from models.models import Agents, SandboxResult, HistoryRecord
+from models.responses import RefactorPlan
 from utils.workspace import create_workspace
 
 
@@ -25,15 +27,21 @@ class QAState(BaseModel):
     test_results: Optional[str] = None
     errors: Optional[str] = None
 
+
     # iterations
     iteration: int = 0
     max_iterations: int = int(os.getenv("MAX_ITERATIONS", 5))
-    iteration_records: list[IterationRecord] = Field(default_factory=list)
-    current_record : Optional[IterationRecord] = None
-    target_files: Optional[list[str]] = None
+    history: List[HistoryRecord] = Field(default_factory=list)
+
+    # Current Data
+    target_files: Optional[List[str]] = None
+    iteration_start_snapshot: Optional[dict[str, str]] = None
+    current_diff : Optional[Dict[str, str]] = None
+    current_sandbox_result: Optional[SandboxResult] = None
+    current_robustness_score: Optional[int] = None
+    current_refactor_plan: Optional[RefactorPlan] = None
 
     report: Optional[str] = None
-    history: List[Dict] = Field(default_factory=list)
     status: Literal["ON GOING", "MAX ITERATIONS REACHED", "PASSED"] = "ON GOING"
 
     @model_validator(mode='after')
@@ -43,16 +51,3 @@ class QAState(BaseModel):
         return self
 
 
-def finish_iteration(state: QAState, result: SandboxResult, score: int):
-
-    record = IterationRecord(
-        iteration = state.iteration,
-        sandbox_result=result,
-        robustness_score=score
-    )
-
-    return {
-        "iterations": state.iteration + 1,
-        "iteration_records": state.iteration_records + [record],
-        "current_record": record,
-    }

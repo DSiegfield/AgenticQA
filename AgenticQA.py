@@ -2,7 +2,7 @@ import json
 import streamlit as st
 from pathlib import Path
 from FE_state import init_state
-from models.models import GlobalSettings
+from models.global_settings import GlobalSettings
 
 st.set_page_config(page_title="LLM Control Center", layout="wide")
 

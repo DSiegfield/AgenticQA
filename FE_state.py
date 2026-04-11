@@ -1,6 +1,6 @@
 import streamlit as st
 
-from models.models import GlobalSettings, LLMConfig
+from models.global_settings import LLMConfig, GlobalSettings
 
 
 def init_state():

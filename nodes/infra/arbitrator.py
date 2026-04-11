@@ -3,7 +3,7 @@ import re
 import json
 from llm import judge_llm
 from models.models import SandboxResult
-from state import QAState, finish_iteration
+from state import QAState
 from utils.sandbox import run_tests
 from pydantic import BaseModel, Field
 
@@ -83,9 +83,10 @@ def arbitrator(state: QAState):
     else:
         status = "ON GOING"
 
-    # Nota: Atualiza o state conforme necessário antes de chamar finish_iteration
-    return finish_iteration(state=state, result=sandbox_result, score=score)
-
+    return {
+        "current_sandbox_result": sandbox_result,
+        "current_robustness_score": score,
+    }
 # ─────────────────────────────────────────────
 
 # Helpers

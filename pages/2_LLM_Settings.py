@@ -1,7 +1,7 @@
 import streamlit as st
 import subprocess
 from FE_state import init_state
-from models.models import GlobalSettings, LLMConfig
+from models.global_settings import LLMConfig, GlobalSettings
 
 st.set_page_config(page_title="LLM Control Center", layout="wide")
 st.title("🧠 LLM Control Center")
@@ -31,16 +31,16 @@ state: GlobalSettings = init_state()
 # -----------------------------
 # ➕ ADICIONAR AGENTE
 # -----------------------------
-with st.expander("➕ Add New Agent"):
-    new_name = st.text_input("Agent name")
-    if st.button("Add Agent"):
-        if not new_name:
-            st.warning("Nome inválido")
-        elif new_name in state.agents:
-            st.warning("Já existe")
-        else:
-            state.agents[new_name] = LLMConfig(model=models[0])
-            st.rerun()
+# with st.expander("➕ Add New Agent"):
+#     new_name = st.text_input("Agent name")
+#     if st.button("Add Agent"):
+#         if not new_name:
+#             st.warning("Nome inválido")
+#         elif new_name in state.agents:
+#             st.warning("Já existe")
+#         else:
+#             state.agents[new_name] = LLMConfig(model=models[0])
+#             st.rerun()
 
 # -----------------------------
 # 🤖 CONFIG DOS AGENTES
@@ -77,6 +77,6 @@ for agent_name, agent in state.agents.items():
                 "top_p", 0.0, 1.0, float(agent.top_p), 0.01,
                 key=f"{agent_name}_topp"
             )
-        if st.button(f"❌ Remove {agent_name}", key=f"rm_{agent_name}"):
-            del state.agents[agent_name]
-            st.rerun()
+        # if st.button(f"❌ Remove {agent_name}", key=f"rm_{agent_name}"):
+        #     del state.agents[agent_name]
+        #     st.rerun()

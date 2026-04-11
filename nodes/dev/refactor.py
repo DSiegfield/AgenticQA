@@ -1,60 +1,85 @@
+from typing import Literal, List
+
+from pydantic import BaseModel, Field
+
 from llm import refractor_llm
+from models.responses import RefactorPlan
 from state import QAState
 
-REFACTOR_PROMPT = """
-You are a senior software engineer working on a REAL multi-file codebase.
 
-You DO NOT return code directly.
-You MUST use tools to inspect and modify the codebase.
+REFACTOR_PLAN_PROMPT = """
+You are a senior engineer fixing a real codebase.
 
-Available tools:
-
-read_file: inspect a specific file
-apply_patch: modify files
-
-Context:
-
-Test failures:
+Errors:
 {errors}
-Previous issues:
+
+History:
 {history}
 
-Your goals:
+Focus files:
+{focus_files}
 
-Fix ALL failing tests
-Fix root causes (not symptoms)
-Improve robustness and security
-Keep functionality intact
+Rules:
+Be consistent with the schema descriptions.
+
+No code
+Be precise
+Max 5 files
+"""
+
+REFACTOR_EXEC_PROMPT = """
+You are implementing fixes in a real codebase.
+
+Apply the following changes:
+
+{instructions}
 
 Rules:
 
-NEVER hardcode test-specific fixes
-NEVER delete features unless broken
-ALWAYS prefer minimal, targeted changes
-THINK before acting
-
-Workflow:
-
-Explore the codebase
-Identify root causes
-Read relevant files
-Apply precise fixes using apply_patch
-
-IMPORTANT:
-
-You MUST call apply_patch to make changes
-You can modify multiple files
-You must send FULL file contents when patching
-
-Do NOT output code directly.
-Use tools.
+Use apply_patch
+Send FULL file contents
+Keep changes minimal
 """
 
-def refactor(state: QAState):
-    prompt = REFACTOR_PROMPT.format(
-        code=state.code,
-        errors=state.errors,
-        history=state.history
+def refactor_plan(state: QAState):
+    """
+    Step 1: Decide what to change (NO code)
+    """
+    structured_llm = refractor_llm.with_structured_output(RefactorPlan)
+
+    response = structured_llm.invoke(
+        REFACTOR_PLAN_PROMPT.format(
+            errors=state.errors,
+            history=state.history,
+            focus_files=state.target_files,
+        )
     )
-    improved = refractor_llm.invoke(prompt)
-    return {"code": improved}
+
+    return {
+        "refactor_plan": response
+    }
+
+def refactor_execute(state: QAState):
+    """
+    Step 2: Execute changes using tools
+    """
+    plan: RefactorPlan = state.refactor_plan
+
+    if not plan or not plan.requires_patch:
+        return {}
+
+    instructions = "\n".join([
+        f"{c.file_path}: {c.description}"
+        for c in plan.changes
+    ])
+
+    response = refractor_llm.invoke(
+        REFACTOR_EXEC_PROMPT.format(
+            instructions=instructions
+        )
+    )
+
+    return {
+        "last_refactor_action": instructions,
+        #"last_tool_output": response
+    }

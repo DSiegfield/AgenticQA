@@ -14,6 +14,7 @@ Features:
 
 from __future__ import annotations
 
+import difflib
 import shutil
 import tempfile
 from pathlib import Path
@@ -351,3 +352,45 @@ def apply_patch_diff(
         return f"ERROR: Failed to write file '{file_path}': {str(e)}"
 
     return f"SUCCESS: Applied targeted patch to '{file_path}'."
+
+
+def snapshot_workspace(path: Path) -> Dict[str, str]:
+    """
+    Capture full workspace state (file -> content)
+    """
+    files = {}
+
+    for f in path.rglob("*"):
+        if f.is_file():
+            try:
+                rel = f.relative_to(path).as_posix()
+                files[rel] = f.read_text(encoding="utf-8")
+            except Exception:
+                continue
+
+    return files
+
+def compute_diff(old: Dict[str, str], new: Dict[str, str]) -> Dict[str, str]:
+    """
+    Compute unified diff per file
+    """
+    diff_result = {}
+
+    all_files = set(old.keys()) | set(new.keys())
+
+    for file in all_files:
+        old_content = old.get(file, "")
+        new_content = new.get(file, "")
+
+        if old_content != new_content:
+            diff = difflib.unified_diff(
+                old_content.splitlines(),
+                new_content.splitlines(),
+                fromfile="before/" + file,
+                tofile="after/" + file,
+                lineterm=""
+            )
+
+            diff_result[file] = "\n".join(diff)
+
+    return diff_result
