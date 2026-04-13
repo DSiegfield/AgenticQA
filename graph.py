@@ -7,6 +7,7 @@ from langgraph.graph import StateGraph, END
 from langgraph.prebuilt import ToolNode, tools_condition
 from langgraph.checkpoint.sqlite import SqliteSaver
 
+from llm import activate_llms
 from models.global_settings import GlobalSettings
 from state import QAState
 from nodes import *
@@ -103,7 +104,9 @@ builder.add_edge("chronicler", END)
 
 
 
-def start_graph(settings: GlobalSettings):
+def start_graph():
+    
+    
     os.makedirs("data", exist_ok=True)
     with SqliteSaver.from_conn_string("") as memory:
         config = RunnableConfig(
@@ -114,9 +117,9 @@ def start_graph(settings: GlobalSettings):
         app = builder.compile(checkpointer=memory)
 
         # ── Start State  ──────────────────────────────────────────────────
-        state = QAState(source_path=Path("/"))
-
-        # app.invoke(state,config=config)
+        state = QAState()
+        
+        app.invoke(state, config=config)
 
 
 if __name__ == "__main__":

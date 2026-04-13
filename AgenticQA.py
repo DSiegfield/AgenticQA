@@ -2,6 +2,7 @@ import json
 import streamlit as st
 from pathlib import Path
 from FE_state import init_state
+from graph import start_graph
 from models.global_settings import GlobalSettings
 
 st.set_page_config(page_title="LLM Control Center", layout="wide")
@@ -80,3 +81,29 @@ with col3:
 st.divider()
 with st.expander("🔍 Preview do estado atual"):
     st.json(state.model_dump())
+
+    
+# -----------------------------
+# 🚀 EXECUÇÃO DO AGENTE (LangGraph)
+# -----------------------------
+st.divider()
+st.subheader("🤖 Agent Execution")
+
+if st.button("🚀 Run LangGraph Agent", use_container_width=True, type="primary"):
+    with st.spinner("O Agente está a processar..."):
+        try:
+            
+            start_graph(state)
+            # 1. Se o teu grafo for síncrono (.invoke):
+            # resultado = app.invoke({"input": "teu input aqui"})
+            
+            # 2. Se o teu grafo for assíncrono (.ainvoke):
+            # resultado = asyncio.run(app.ainvoke({"input": "..."}))
+            
+            st.success("Execução concluída!")
+            st.subheader("Resultados:")
+            st.write("Aqui apareceria o output do teu LangGraph.")
+            # st.json(resultado) 
+            
+        except Exception as e:
+            st.error(f"Erro na execução do Grafo: {e}")

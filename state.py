@@ -3,9 +3,12 @@ from pathlib import Path
 from typing import Optional, List, Dict, Literal
 from pydantic import BaseModel, Field, model_validator
 
+from FE_state import init_state
+from llm import activate_llms
 from models.models import Agents, SandboxResult, HistoryRecord
 from models.responses import RefactorPlan
 from utils.workspace import create_workspace
+
 
 
 class QAState(BaseModel):
@@ -16,6 +19,11 @@ class QAState(BaseModel):
     project_tree: Optional[str] = None
     source_path: Path = Field(..., description="Target project directory")
     workspace : Path = Path(os.getenv("PROJECT_ROOT", ""))
+    
+    # container
+    engine: Optional[Literal["Docker", "Podman"]] = None
+    container_timeout = Optional[int] = None
+    image = Optional[str] = None
 
     if not workspace: raise Exception("No workspace provided")
 
@@ -43,11 +51,24 @@ class QAState(BaseModel):
 
     report: Optional[str] = None
     status: Literal["ON GOING", "MAX ITERATIONS REACHED", "PASSED"] = "ON GOING"
-
+    
     @model_validator(mode='after')
-    def setup_workspace(self) -> 'QAState':
-        if self.workspace is None:
-            self.workspace = create_workspace(self.source_path)
-        return self
+    def auto_config(self) -> 'QAState':
+        
+        activate_llms()
+        config = init_state()
+        
+        self.source_path = config.sandbox.source_code_path
+        self.workspace = create_workspace(self.source_path)
+        self.max_iterations = config.max_iterations
+        self.container_timeout = config.sandbox.timeout
+        self.engine = config.sandbox.engine
+        self.image = config.sandbox.image
+
+    # @model_validator(mode='after')
+    # def setup_workspace(self) -> 'QAState':
+    #     if self.workspace is None:
+    #         self.workspace = create_workspace(self.source_path)
+    #     return self
 
 

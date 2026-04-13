@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Optional, Literal, Dict
 from pydantic import BaseModel, Field
 import os
+from langchain_ollama import ChatOllama
 
 
 DEFAULT_LLM = os.getenv("DEFAULT_LLM", "gemma4:e4b")
@@ -18,6 +19,15 @@ class LLMConfig(BaseModel):
     top_k: int = Field(40, ge=1, le=200)
     top_p: float = Field(0.9, ge=0.0, le=1.0)
     num_ctx: int = Field(8192, ge=512, le=32768)
+    
+    def generate_ollama_chat(self) -> ChatOllama:
+        return ChatOllama(
+            model=self.model,
+            top_k=self.top_k,
+            top_p=self.top_p,
+            num_ctx=self.num_ctx
+        )
+    
 
 
 class SandboxConfig(BaseModel):

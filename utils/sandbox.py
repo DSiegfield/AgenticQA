@@ -20,16 +20,11 @@ import time
 from pathlib import Path
 from dotenv import load_dotenv
 from models.models import SandboxResult
+from state import QAState
 
 # ─────────────────────────────────────────────
 # Config
 # ─────────────────────────────────────────────
-
-load_dotenv()
-
-RUNTIME = os.getenv("SANDBOX_RUNTIME", "podman") # podman | docker | subprocess
-IMAGE = os.getenv("SANDBOX_IMAGE", "arena-pytest")
-TIMEOUT = int(os.getenv("SANDBOX_TIMEOUT", "60"))
 
 MAX_OUTPUT = 4000 # prevent LLM overload
 
@@ -39,7 +34,7 @@ MAX_OUTPUT = 4000 # prevent LLM overload
 # Public API
 # ─────────────────────────────────────────────
 
-def run_tests(solution_code: str, test_code: str) -> SandboxResult:
+def run_tests(state: QAState, solution_code: str, test_code: str) -> SandboxResult:
     """
     Main entrypoint:
     - Writes solution.py and test_arena.py
@@ -56,10 +51,12 @@ def run_tests(solution_code: str, test_code: str) -> SandboxResult:
 
         start = time.perf_counter()
 
-        if RUNTIME in ("docker", "podman"):
-            proc = _run_container(tmpdir)
+        engine = state.engine
+        
+        if engine.lower() in ("docker", "podman"):
+            proc = _run_container(tmpdir,engine, state.image, state.container_timeout)
         else:
-            proc = _run_subprocess(tmpdir)
+            proc = _run_subprocess(tmpdir, state.container_timeout)
 
         elapsed = time.perf_counter() - start
 
@@ -69,9 +66,9 @@ def run_tests(solution_code: str, test_code: str) -> SandboxResult:
 # Container Execution
 # ─────────────────────────────────────────────
 
-def _run_container(tmpdir: str) -> subprocess.CompletedProcess:
+def _run_container(tmpdir: str, engine: str, image: str, timeout: int) -> subprocess.CompletedProcess:
     cmd = [
-    RUNTIME, "run", "--rm",
+    engine, "run", "--rm",
     "--network=none",
     "--memory=256m",
     "--cpus=1",
@@ -79,7 +76,7 @@ def _run_container(tmpdir: str) -> subprocess.CompletedProcess:
     "--read-only",
     "--tmpfs", "/tmp",
     "-v", f"{tmpdir}:/app",
-    IMAGE,
+    image,
     "sh", "-c",
     "pytest /app/test_arena.py -v --tb=short 2>&1",
     ]
@@ -89,7 +86,7 @@ def _run_container(tmpdir: str) -> subprocess.CompletedProcess:
             cmd,
             capture_output=True,
             text=True,
-            timeout=TIMEOUT,
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired as e:
         return subprocess.CompletedProcess(
@@ -103,7 +100,7 @@ def _run_container(tmpdir: str) -> subprocess.CompletedProcess:
 # Local Dev Execution
 # ─────────────────────────────────────────────
 
-def _run_subprocess(tmpdir: str) -> subprocess.CompletedProcess:
+def _run_subprocess(tmpdir: str, timeout: int) -> subprocess.CompletedProcess:
     import sys
 
     cmd = [
@@ -122,7 +119,7 @@ def _run_subprocess(tmpdir: str) -> subprocess.CompletedProcess:
         cmd,
         capture_output=True,
         text=True,
-        timeout=TIMEOUT,
+        timeout=timeout,
         env=env,
     )
 # ─────────────────────────────────────────────
