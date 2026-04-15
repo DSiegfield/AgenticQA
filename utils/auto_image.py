@@ -1,0 +1,273 @@
+"""
+utils/project_builder.py
+
+Auto-detects project type and builds a container image dynamically.
+Supports Python and Node projects.
+
+Features:
+- Stack detection
+- Dockerfile generation
+- Image build (Docker/Podman)
+- Hash-based caching (basic)
+"""
+
+from __future__ import annotations
+
+import hashlib
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Literal, Optional
+import json
+import re
+
+
+# ─────────────────────────────────────────────
+# Detection
+# ─────────────────────────────────────────────
+
+def detect_project_type(path: Path) -> Optional[str]:
+    """
+    Detects project type based on known files.
+
+    Returns:
+        "python" | "node" | None
+    """
+
+    if (path / "requirements.txt").exists():
+        return "python"
+
+    if (path / "pyproject.toml").exists():
+        return "python"
+
+    if (path / "package.json").exists():
+        return "node"
+
+    return None
+
+
+# ─────────────────────────────────────────────
+# Hashing (cache key)
+# ─────────────────────────────────────────────
+
+def compute_project_hash(path: Path, project_type: str) -> str:
+    """
+    Computes a hash based on dependency files.
+    Used to cache images.
+    """
+
+    hasher = hashlib.sha256()
+
+    files_to_hash = []
+
+    if project_type == "python":
+        files_to_hash = [
+            path / "requirements.txt",
+            path / "pyproject.toml",
+        ]
+
+    elif project_type == "node":
+        files_to_hash = [
+            path / "package.json",
+            path / "package-lock.json",
+        ]
+
+    for file in files_to_hash:
+        if file.exists():
+            hasher.update(file.read_bytes())
+
+    return hasher.hexdigest()[:12]
+
+
+# ─────────────────────────────────────────────
+# Dockerfile generators
+# ─────────────────────────────────────────────
+
+def generate_python_dockerfile(path: Path) -> str:
+    version = _detect_python_version(path)
+
+    return f"""
+FROM python:{version}-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+CMD ["pytest", "-q"]
+"""
+
+
+def generate_node_dockerfile(path: Path) -> str:
+    version = _detect_node_version(path)
+
+    return f"""
+FROM node:{version}-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install
+
+CMD ["npm", "test"]
+"""
+
+
+# ─────────────────────────────────────────────
+# Image Build
+# ─────────────────────────────────────────────
+
+def build_project_image_stream(
+    path: Path,
+    engine: str,
+):
+    """
+    Generator that yields build logs in real-time.
+    """
+
+    project_type = detect_project_type(path)
+    if not project_type:
+        yield "❌ Unsupported project\n"
+        return
+
+    project_hash = compute_project_hash(path, project_type)
+    image_tag = f"arena-auto:{project_hash}"
+
+    if _image_exists(engine, image_tag):
+        yield f"✅ Using cached image: {image_tag}\n"
+        yield ("DONE", image_tag)
+        return
+
+    with tempfile.TemporaryDirectory(prefix="arena_build_") as tmpdir:
+        build_dir = Path(tmpdir)
+
+        # ─────────────────────────────
+        # 📦 COPY DEPENDENCY FILES
+        # ─────────────────────────────
+
+        if project_type == "python":
+            for name in ["requirements.txt", "pyproject.toml"]:
+                src = path / name
+                if src.exists():
+                    shutil.copy2(src, build_dir / name)
+
+            dockerfile = generate_python_dockerfile(path)
+
+        elif project_type == "node":
+            for name in ["package.json", "package-lock.json"]:
+                src = path / name
+                if src.exists():
+                    shutil.copy2(src, build_dir / name)
+
+            dockerfile = generate_node_dockerfile(path)
+
+        # ─────────────────────────────
+        # 🧱 WRITE DOCKERFILE
+        # ─────────────────────────────
+
+        (build_dir / "Dockerfile").write_text(dockerfile)
+
+        yield f"📦 Building image: {image_tag}\n"
+
+        # ─────────────────────────────
+        # 🐳 BUILD COMMAND
+        # ─────────────────────────────
+
+        cmd = [
+            engine,
+            "build",
+            "-t",
+            image_tag,
+            str(build_dir),
+        ]
+
+        process = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1
+        )
+
+        # 🔥 STREAM OUTPUT
+        for line in process.stdout:
+            yield line
+
+        process.wait()
+
+        if process.returncode != 0:
+            yield "❌ Build failed\n"
+            return
+
+    yield f"✅ Build complete: {image_tag}\n"
+    yield ("DONE", image_tag)
+
+
+# ─────────────────────────────────────────────
+# Helpers
+# ─────────────────────────────────────────────
+
+def _image_exists(engine: str, tag: str) -> bool:
+    try:
+        cmd = [engine, "images", "-q", tag]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+
+        return bool(result.stdout.strip())
+    except Exception:
+        return False
+    
+def _detect_python_version(path: Path) -> str:
+    """
+    Detect Python version from project files.
+    Returns something like: "3.10", "3.11"
+    """
+
+    # pyproject.toml
+    pyproject = path / "pyproject.toml"
+    if pyproject.exists():
+        content = pyproject.read_text()
+
+        import re
+        match = re.search(r'requires-python\s*=\s*"[>=~^]*([\d\.]+)', content)
+        if match:
+            return match.group(1)[:4]
+
+    # .python-version
+    pyenv = path / ".python-version"
+    if pyenv.exists():
+        return pyenv.read_text().strip()
+
+    # runtime.txt
+    runtime = path / "runtime.txt"
+    if runtime.exists():
+        return runtime.read_text().strip().replace("python-", "")
+
+    return "3.11"
+
+
+
+def _detect_node_version(path: Path) -> str:
+    """
+    Detect Node version from project.
+    """
+
+    pkg = path / "package.json"
+
+    if pkg.exists():
+        data = json.loads(pkg.read_text())
+
+        engines = data.get("engines", {})
+        node_version = engines.get("node")
+
+        if node_version:
+            match = re.search(r"(\d+)", node_version)
+            if match:
+                return match.group(1)
+
+    # .nvmrc
+    nvmrc = path / ".nvmrc"
+    if nvmrc.exists():
+        return nvmrc.read_text().strip().replace("v", "")
+
+    return "20"

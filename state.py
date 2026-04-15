@@ -17,13 +17,13 @@ class QAState(BaseModel):
     # workspace
     code: Optional[str] = None
     project_tree: Optional[str] = None
-    source_path: Path = Field(..., description="Target project directory")
+    source_path: Optional[Path] = Field(None, description="Target project directory")
     workspace : Path = Path(os.getenv("PROJECT_ROOT", ""))
     
     # container
     engine: Optional[Literal["Docker", "Podman"]] = None
-    container_timeout = Optional[int] = None
-    image = Optional[str] = None
+    container_timeout : Optional[int] = None
+    image : Optional[str] = None
 
     if not workspace: raise Exception("No workspace provided")
 

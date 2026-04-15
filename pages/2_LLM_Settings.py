@@ -9,7 +9,7 @@ st.title("🧠 LLM Control Center")
 # -----------------------------
 # 📦 GET MODELOS OLLAMA
 # -----------------------------
-@st.cache_data
+#@st.cache_data
 def get_models():
     try:
         result = subprocess.run(

@@ -1,13 +1,9 @@
 """
-Executes pytest inside an isolated container (Podman/Docker) or locally (dev mode).
+arena/sandbox.py
 
-Features:
+Executes pytest inside an isolated container (Podman/Docker).
 
-Full isolation (no network, read-only FS)
-Resource limits (CPU, memory, PIDs)
-Timeout protection
-Clean parsing of pytest results
-Failure extraction for LLM feedback
+Uses the REAL workspace via bind mount.
 """
 
 from __future__ import annotations
@@ -15,10 +11,9 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-import tempfile
 import time
 from pathlib import Path
-from dotenv import load_dotenv
+
 from models.models import SandboxResult
 from state import QAState
 
@@ -26,59 +21,85 @@ from state import QAState
 # Config
 # ─────────────────────────────────────────────
 
-MAX_OUTPUT = 4000 # prevent LLM overload
-
+MAX_OUTPUT = 4000
 
 
 # ─────────────────────────────────────────────
 # Public API
 # ─────────────────────────────────────────────
 
-def run_tests(state: QAState, solution_code: str, test_code: str) -> SandboxResult:
+def run_tests(state: QAState, test_code: str) -> SandboxResult:
     """
-    Main entrypoint:
-    - Writes solution.py and test_arena.py
-    - Executes pytest in sandbox
-    - Returns structured results
+    Runs pytest against the CURRENT workspace.
+
+    - Injects test file into workspace
+    - Executes container with bind mount
     """
 
-    with tempfile.TemporaryDirectory(prefix="arena_") as tmpdir:
-        tmp = Path(tmpdir)
+    workspace = Path(state.workspace_path)
 
-        # Write files
-        (tmp / "solution.py").write_text(solution_code)
-        (tmp / "test_arena.py").write_text(test_code)
+    if not workspace.exists():
+        raise ValueError("Workspace not found")
 
-        start = time.perf_counter()
+    test_file = workspace / "test_arena.py"
 
-        engine = state.engine
-        
-        if engine.lower() in ("docker", "podman"):
-            proc = _run_container(tmpdir,engine, state.image, state.container_timeout)
-        else:
-            proc = _run_subprocess(tmpdir, state.container_timeout)
+    # 🔥 escreve testes diretamente no workspace
+    test_file.write_text(test_code, encoding="utf-8")
 
-        elapsed = time.perf_counter() - start
+    start = time.perf_counter()
+
+    engine = state.engine.lower()
+
+    if engine in ("docker", "podman"):
+        proc = _run_container(
+            workspace_path=workspace,
+            engine=engine,
+            image=state.image,
+            timeout=state.container_timeout,
+        )
+    else:
+        proc = _run_local(
+            workspace_path=workspace,
+            timeout=state.container_timeout,
+        )
+
+    elapsed = time.perf_counter() - start
 
     return _parse_result(proc, elapsed)
+
 
 # ─────────────────────────────────────────────
 # Container Execution
 # ─────────────────────────────────────────────
 
-def _run_container(tmpdir: str, engine: str, image: str, timeout: int) -> subprocess.CompletedProcess:
+def _run_container(
+    workspace_path: Path,
+    engine: str,
+    image: str,
+    timeout: int,
+) -> subprocess.CompletedProcess:
+
     cmd = [
-    engine, "run", "--rm",
-    "--network=none",
-    "--memory=256m",
-    "--cpus=1",
-    "--pids-limit=64",
-    "--read-only",
-    "--tmpfs", "/tmp",
-    "-v", f"{tmpdir}:/app",
-    image,
-    "sh", "-c",
-    "pytest /app/test_arena.py -v --tb=short 2>&1",
+        engine, "run", "--rm",
+
+        # 🔒 isolamento
+        "--network=none",
+        "--memory=256m",
+        "--cpus=1",
+        "--pids-limit=64",
+        "--read-only",
+        "--tmpfs", "/tmp",
+
+        # 🔥 bind mount do workspace REAL
+        "-v", f"{workspace_path}:/app",
+
+        # working dir
+        "-w", "/app",
+
+        image,
+
+        "sh", "-c",
+        "pytest -v --tb=short 2>&1",
     ]
 
     try:
@@ -88,55 +109,67 @@ def _run_container(tmpdir: str, engine: str, image: str, timeout: int) -> subpro
             text=True,
             timeout=timeout,
         )
+
     except subprocess.TimeoutExpired as e:
         return subprocess.CompletedProcess(
             args=cmd,
             returncode=124,
             stdout=e.stdout or "",
-            stderr="TIMEOUT EXCEEDED"
+            stderr="TIMEOUT EXCEEDED",
         )
+
 
 # ─────────────────────────────────────────────
 # Local Dev Execution
 # ─────────────────────────────────────────────
 
-def _run_subprocess(tmpdir: str, timeout: int) -> subprocess.CompletedProcess:
+def _run_local(
+    workspace_path: Path,
+    timeout: int,
+) -> subprocess.CompletedProcess:
+
     import sys
 
     cmd = [
         sys.executable,
         "-m",
         "pytest",
-        str(Path(tmpdir) / "test_arena.py"),
         "-v",
-        "--tb=short"
+        "--tb=short",
     ]
 
     env = os.environ.copy()
-    env["PYTHONPATH"] = tmpdir
+    env["PYTHONPATH"] = str(workspace_path)
 
     return subprocess.run(
         cmd,
+        cwd=workspace_path,
         capture_output=True,
         text=True,
         timeout=timeout,
         env=env,
     )
+
+
 # ─────────────────────────────────────────────
 # Result Parsing
 # ─────────────────────────────────────────────
 
-def _parse_result(proc: subprocess.CompletedProcess, elapsed: float) -> SandboxResult:
+def _parse_result(
+    proc: subprocess.CompletedProcess,
+    elapsed: float,
+) -> SandboxResult:
+
     stdout = proc.stdout or ""
     stderr = proc.stderr or ""
 
     combined = (stdout + stderr)[-MAX_OUTPUT:]
 
-    passed = _extract_int(r"(\\d+) passed", combined)
-    failed = _extract_int(r"(\\d+) failed", combined)
-    error = _extract_int(r"(\\d+) errors?", combined)
+    passed = _extract_int(r"(\d+) passed", combined)
+    failed = _extract_int(r"(\d+) failed", combined)
+    error = _extract_int(r"(\d+) errors?", combined)
 
-    # Detect total crash
+    # crash detection
     if proc.returncode != 0 and passed == 0 and failed == 0:
         error = 1
 
@@ -150,8 +183,9 @@ def _parse_result(proc: subprocess.CompletedProcess, elapsed: float) -> SandboxR
         tests_failed=failed,
         tests_error=error,
         duration_seconds=round(elapsed, 2),
-        failures_summary=failures_summary
+        failures_summary=failures_summary,
     )
+
 
 # ─────────────────────────────────────────────
 # Helpers
@@ -161,10 +195,12 @@ def _extract_int(pattern: str, text: str) -> int:
     match = re.search(pattern, text)
     return int(match.group(1)) if match else 0
 
+
 def _extract_failures(output: str) -> str:
     """
-    Extract only the relevant failure section for LLM feedback
+    Extract relevant failure section for LLM feedback.
     """
+
     lines = []
     capture = False
 
@@ -174,4 +210,4 @@ def _extract_failures(output: str) -> str:
         if capture:
             lines.append(line)
 
-    return "\\n".join(lines[:50])
+    return "\n".join(lines[:50])

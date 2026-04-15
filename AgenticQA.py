@@ -93,7 +93,7 @@ if st.button("🚀 Run LangGraph Agent", use_container_width=True, type="primary
     with st.spinner("O Agente está a processar..."):
         try:
             
-            start_graph(state)
+            start_graph()
             # 1. Se o teu grafo for síncrono (.invoke):
             # resultado = app.invoke({"input": "teu input aqui"})
             
