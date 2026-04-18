@@ -1,7 +1,6 @@
 import os
 import re
 import json
-from llm import judge_llm
 from models.models import SandboxResult
 from state import QAState
 from utils.sandbox import run_tests
@@ -51,12 +50,12 @@ def arbitrator(state: QAState):
         raise Exception("No tests provided")
 
     sandbox_result: SandboxResult = run_tests(
-        solution_code=state.code,
+        state = state,
         test_code=state.tests,
     )
 
     # 1. Setup Structured Output
-    structured_llm = judge_llm.with_structured_output(ArbitratorResponse)
+    structured_llm = state.ollama_chats.judge_llm.with_structured_output(ArbitratorResponse)
 
     prompt = ARBITRATOR_PROMPT.format(
         output=sandbox_result.failures_summary or sandbox_result.stdout

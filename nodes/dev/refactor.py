@@ -2,7 +2,6 @@ from typing import Literal, List
 
 from pydantic import BaseModel, Field
 
-from llm import refractor_llm
 from models.responses import RefactorPlan
 from state import QAState
 
@@ -45,7 +44,7 @@ def refactor_plan(state: QAState):
     """
     Step 1: Decide what to change (NO code)
     """
-    structured_llm = refractor_llm.with_structured_output(RefactorPlan)
+    structured_llm = state.ollama_chats.refactor_llm.with_structured_output(RefactorPlan)
 
     response = structured_llm.invoke(
         REFACTOR_PLAN_PROMPT.format(
@@ -56,14 +55,14 @@ def refactor_plan(state: QAState):
     )
 
     return {
-        "refactor_plan": response
+        "current_refactor_plan": response
     }
 
 def refactor_execute(state: QAState):
     """
     Step 2: Execute changes using tools
     """
-    plan: RefactorPlan = state.refactor_plan
+    plan: RefactorPlan = state.current_refactor_plan
 
     if not plan or not plan.requires_patch:
         return {}
@@ -73,7 +72,7 @@ def refactor_execute(state: QAState):
         for c in plan.changes
     ])
 
-    response = refractor_llm.invoke(
+    response = state.agents.refractor_llm.invoke(
         REFACTOR_EXEC_PROMPT.format(
             instructions=instructions
         )

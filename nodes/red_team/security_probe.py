@@ -1,4 +1,4 @@
-from llm import hacker_llm
+
 from models.models import AgentMemory
 from state import QAState
 
@@ -40,7 +40,7 @@ def security_probe(state: QAState):
         memories=state.agents.security_probe.retrieve_memories(),
     )
 
-    vulnerabilities = hacker_llm.invoke(prompt)
+    vulnerabilities = state.ollama_chats.hacker_llm.invoke(prompt).content
     return {
         "agents": {
             "security_probe": {

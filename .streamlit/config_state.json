@@ -1,42 +1,47 @@
 {
   "sandbox": {
     "engine": "Podman",
-    "image": "arena-pytest",
+    "image": "arena-auto:4a5fbe65f3cd",
     "timeout": 60,
-    "source_code_path": "\\home\\projeto"
+    "source_code_path": "/home/dsantos/dev/miniapi",
+    "workspace_path": "/home/dsantos/dev/QAWorkspaces"
   },
   "agents": {
     "dev_llm": {
-      "model": "gemma4:e4b",
+      "model": "qwen2.5-coder:1.5b",
+      "icon": "🖥️",
       "temperature": 0.1,
       "top_k": 40,
       "top_p": 0.9,
       "num_ctx": 8192
     },
     "refactor_llm": {
-      "model": "gemma4:e4b",
+      "model": "qwen2.5-coder:1.5b",
+      "icon": "🛠️",
       "temperature": 0.1,
       "top_k": 40,
       "top_p": 0.9,
       "num_ctx": 8192
     },
     "hacker_llm": {
-      "model": "gemma4:e4b",
+      "model": "qwen2.5-coder:1.5b",
+      "icon": "🧑‍💻",
       "temperature": 0.7,
       "top_k": 40,
       "top_p": 0.95,
       "num_ctx": 8192
     },
     "judge_llm": {
-      "model": "gemma4:e4b",
+      "model": "qwen2.5-coder:1.5b",
+      "icon": "🧑‍⚖️",
       "temperature": 0.2,
       "top_k": 40,
       "top_p": 0.9,
       "num_ctx": 4096
     }
   },
-  "max_iterations": 5,
-  "robustness_threshold": 5,
+  "max_iterations": 2,
+  "robustness_threshold": 74,
   "ollama_runtime": {
     "use_distrobox": false,
     "distrobox_name": null

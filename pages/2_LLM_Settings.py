@@ -46,7 +46,7 @@ state: GlobalSettings = init_state()
 # 🤖 CONFIG DOS AGENTES
 # -----------------------------
 for agent_name, agent in state.agents.items():
-    with st.expander(f"🤖 {agent_name}", expanded=True):
+    with st.expander(f"{agent.icon} {agent_name}", expanded=True):
         col1, col2, col3 = st.columns(3)
         with col1:
             agent.model = st.selectbox(

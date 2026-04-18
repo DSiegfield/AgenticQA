@@ -1,6 +1,7 @@
 
-from llm import judge_llm
+
 from models.responses import ChroniclerReport
+from models.models import OneHistory, HistoryRecord
 from state import QAState
 
 CHRONICLER_PROMPT = """
@@ -37,11 +38,22 @@ Rules:
 
 def chronicler(state: QAState):
 
+    history : OneHistory | HistoryRecord
+    if len(state.history) == 0:
+        history = OneHistory(
+            robustness_score=state.current_robustness_score,
+            code_analyst=state.agents.code_analysis.retrieve_memory_from_iteration(state.iteration),
+            edge_case= state.agents.edge_cases.retrieve_memory_from_iteration(state.iteration),
+            security = state.agents.security_probe.retrieve_memory_from_iteration(state.iteration),
+            chaos = state.agents.chaos.retrieve_memory_from_iteration(state.iteration),
+        )
+    else: history = state.history
+
     prompt = CHRONICLER_PROMPT.format(
-        history=state.history,
+        history=history,
     )
 
-    structured_llm = judge_llm.with_structured_output(ChroniclerReport)
+    structured_llm = state.ollama_chats.judge_llm.with_structured_output(ChroniclerReport)
 
     response = structured_llm.invoke(prompt)
 

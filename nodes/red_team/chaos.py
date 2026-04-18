@@ -1,4 +1,4 @@
-from llm import hacker_llm
+
 from models.models import AgentMemory
 from state import QAState
 
@@ -37,7 +37,7 @@ def chaos(state: QAState):
         memories=state.agents.chaos.retrieve_memories(),
     )
 
-    chaos_inputs = hacker_llm.invoke(prompt)
+    chaos_inputs = state.ollama_chats.hacker_llm.invoke(prompt).content
     return {
         "agents": {
             "edge_cases": {

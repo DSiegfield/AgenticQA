@@ -8,5 +8,8 @@ from nodes.red_team.chaos import chaos
 
 from nodes.infra.arbitrator import arbitrator, route_after_arbitrator
 from nodes.infra.chronicler import chronicler
-from nodes.infra.context_builders import prepare_workspace, build_focused_context, capture_snapshot, track_diff,finish_iteration
+from nodes.infra.context_builders import (
+    prepare_workspace, build_focused_context, capture_snapshot, track_diff,finish_iteration
+)
+
 from nodes.infra.error_files import error_analyst

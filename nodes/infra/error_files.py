@@ -1,4 +1,4 @@
-from llm import dev_llm
+
 from state import QAState
 from pydantic import BaseModel, Field
 from typing import List
@@ -35,10 +35,10 @@ def error_analyst(state: QAState):
     # 1. Prepara o contexto (Tree + Erros + Memória)
     prompt = ERROR_ANALYSIS_PROMPT.format(
         tree=state.project_tree,
-        errors=state.current_record.sandbox_result.failures_summary,
+        errors=state.current_sandbox_result.failures_summary,
     )
 
-    structured_llm = dev_llm.with_structured_output(ErrorAnalysisResponse)
+    structured_llm = state.ollama_chats.dev_llm.with_structured_output(ErrorAnalysisResponse)
     response = structured_llm.invoke(prompt)
 
     # 4. Retorno seguindo o seu padrão de State

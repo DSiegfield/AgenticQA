@@ -77,8 +77,8 @@ def finish_iteration(state: QAState):
 
     return {
         "iterations": state.iteration + 1,
-        "iteration_records": state.history + [history_record],
-        "current_record": None,
+        "history": state.history + [history_record],
+        #"current_record": None,
         "current_robustness_score": None,
         "current_refactor_plan": None,
         "current_diff": None,

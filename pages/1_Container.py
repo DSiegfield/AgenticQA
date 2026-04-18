@@ -16,7 +16,6 @@ from utils.auto_image import (
 st.set_page_config(page_title="Container Control", layout="wide")
 state = init_state()
 
-st.title("🚀 Container Config")
 st.title("🛠️ Container Control Center")
 
 # ─────────────────────────────────────────────
@@ -64,9 +63,24 @@ current_images = st.session_state.images
 with st.form("execution_form"):
 
     path_input = st.text_input(
-        "Path Target:",
-        placeholder="/home/projeto"
+        "📂 Source path:",
+        placeholder="/home/projeto",
+        value=str(state.sandbox.source_code_path or ""),
     )
+
+    # ── NEW: workspace output folder ──────────────────────────────────────
+    workspace_input = st.text_input(
+        "🗂️ Workspace output folder:",
+        placeholder="/home/arena-workspace",
+        value=str(state.sandbox.workspace_path or ""),
+        help=(
+            "Empty directory where the sanitized workspace copy will be created. "
+            "Must not already contain files."
+        ),
+    )
+
+
+    # ─────────────────────────────────────────────────────────────────────
 
     timeout = st.number_input(
         "SANDBOX_TIMEOUT (seconds)",
@@ -93,11 +107,19 @@ with st.form("execution_form"):
 
 if submit_exec:
 
+    # ── Validate source path ──────────────────────────────────────────────
     path = Path(path_input)
+    workspace_input = Path(workspace_input)
 
     if not path_input or not path.exists():
-        st.error("❌ Path inválido ou não existe.")
+        st.error("❌ Source path inválido ou não existe.")
         st.stop()
+
+    # ── Validate & create workspace folder ───────────────────────────────
+    if not workspace_input or not workspace_input.exists():
+        st.error("❌ Indica o folder de destino do workspace.")
+        st.stop()
+
 
     engine = runtime.lower()
 
@@ -115,11 +137,10 @@ if submit_exec:
 
         st.info(f"📦 Detected project type: {project_type}")
 
-        # 🔥 STREAMING OUTPUT UI
         log_placeholder = st.empty()
         log_text = ""
 
-        MAX_LOG = 20000  # prevent UI overload
+        MAX_LOG = 20000
 
         with st.spinner("🔧 Building container image..."):
 
@@ -127,7 +148,6 @@ if submit_exec:
 
             for chunk in build_project_image_stream(path, engine):
 
-                # Se o generator devolver o resultado final
                 if isinstance(chunk, tuple):
                     image_tag = chunk[1]
                     continue
@@ -137,9 +157,7 @@ if submit_exec:
 
                 log_placeholder.code(log_text, language="bash")
 
-            # fallback se não veio tuple
             if not image_tag:
-                # tenta extrair da última linha
                 if "arena-auto:" in log_text:
                     image_tag = log_text.split("arena-auto:")[-1].strip()
 
@@ -148,7 +166,6 @@ if submit_exec:
             st.stop()
 
         st.success(f"✅ Image ready: {image_tag}")
-
         image = image_tag
 
     # ─────────────────────────────
@@ -170,12 +187,13 @@ if submit_exec:
     state.sandbox.engine = runtime
     state.sandbox.timeout = int(timeout)
     state.sandbox.source_code_path = path
+    state.sandbox.workspace_path = workspace_input
     state.sandbox.image = image
 
     st.success("✅ Configurações atualizadas com sucesso!")
 
     # Preview command
     st.code(
-        f"{engine} run -v {path}:/app -w /app {image}",
+        f"{engine} run -v {workspace_input}:/app -w /app {image}",
         language="bash"
     )

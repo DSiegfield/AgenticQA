@@ -14,6 +14,7 @@ class OllamaRuntimeConfig(BaseModel):
 
 class LLMConfig(BaseModel):
     model: str
+    icon :Optional[str]= "🖥️"
 
     temperature: float = Field(0.1, ge=0.0, le=2.0)
     top_k: int = Field(40, ge=1, le=200)
@@ -35,6 +36,7 @@ class SandboxConfig(BaseModel):
     image: str = os.getenv("SANDBOX_IMAGE", "arena-pytest")
     timeout: int = Field(int(os.getenv("SANDBOX_TIMEOUT", 60)), ge=1, le=3600)
     source_code_path: Path = Path(os.getenv("SOURCE_CODE_PATH", "/home/projeto"))
+    workspace_path : Path = Path(os.getenv("WORK_SPACE_PATH", "/home/qa-workspace"))
 
 
 class GlobalSettings(BaseModel):
@@ -44,14 +46,16 @@ class GlobalSettings(BaseModel):
     agents: Dict[str, LLMConfig] = Field(
         default_factory=lambda: {
             "dev_llm": LLMConfig(model=DEFAULT_LLM),
-            "refactor_llm": LLMConfig(model=DEFAULT_LLM),
+            "refactor_llm": LLMConfig(model=DEFAULT_LLM, icon="🛠️"),
             "hacker_llm": LLMConfig(
                 model=DEFAULT_LLM,
+                icon="🧑‍💻",
                 temperature=0.7,
                 top_p=0.95
             ),
             "judge_llm": LLMConfig(
                 model=DEFAULT_LLM,
+                icon="🧑‍⚖️",
                 temperature=0.2,
                 num_ctx=4096
             ),

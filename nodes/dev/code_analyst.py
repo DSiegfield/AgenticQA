@@ -1,4 +1,4 @@
-from llm import dev_llm
+
 from models.models import AgentMemory
 from state import QAState
 
@@ -46,7 +46,7 @@ def code_analyst(state: QAState):
         memories=state.agents.code_analysis.retrieve_memories()
     )
 
-    analysis = dev_llm.invoke(prompt)
+    analysis = state.ollama_chats.dev_llm.invoke(prompt).content
 
     return {
         "agents":{

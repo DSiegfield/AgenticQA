@@ -1,4 +1,4 @@
-from llm import hacker_llm
+
 from models.models import AgentMemory
 from state import QAState
 
@@ -37,7 +37,7 @@ def edge_case(state: QAState):
         memories=state.agents.edge_cases.retrieve_memories(),
     )
 
-    edge_cases = hacker_llm.invoke(prompt)
+    edge_cases = state.ollama_chats.hacker_llm.invoke(prompt).content
     return {
         "agents": {
             "edge_cases": {

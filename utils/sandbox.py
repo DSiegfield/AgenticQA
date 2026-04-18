@@ -36,7 +36,7 @@ def run_tests(state: QAState, test_code: str) -> SandboxResult:
     - Executes container with bind mount
     """
 
-    workspace = Path(state.workspace_path)
+    workspace = Path(state.workspace)
 
     if not workspace.exists():
         raise ValueError("Workspace not found")
@@ -79,6 +79,8 @@ def _run_container(
     timeout: int,
 ) -> subprocess.CompletedProcess:
 
+    is_podman = engine == "podman"
+
     cmd = [
         engine, "run", "--rm",
 
@@ -87,13 +89,14 @@ def _run_container(
         "--memory=256m",
         "--cpus=1",
         "--pids-limit=64",
-        "--read-only",
         "--tmpfs", "/tmp",
 
-        # 🔥 bind mount do workspace REAL
-        "-v", f"{workspace_path}:/app",
+        # 🔑 Podman + SELinux: relabela o volume e mapeia o UID do host
+        # para dentro do container, evitando PermissionError em /app.
+        # No Docker estas flags são ignoradas / não necessárias.
+        *(["--userns=keep-id", "-v", f"{workspace_path}:/app:z"] if is_podman
+          else ["-v", f"{workspace_path}:/app"]),
 
-        # working dir
         "-w", "/app",
 
         image,

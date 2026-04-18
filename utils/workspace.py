@@ -10,79 +10,122 @@ Features:
 * Smart filtering
 * LLM-friendly code inspection
 * Safe patch application
-  """
+"""
 
 from __future__ import annotations
 
 import difflib
 import shutil
-import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional
 
 from langchain_core.tools import tool
 
 # ─────────────────────────────────────────────
-
 # Config
-
 # ─────────────────────────────────────────────
 
 EXCLUDED_DIRS = {
-".git",
-".venv",
-"venv",
-"**pycache**",
-"node_modules",
-".mypy_cache",
-".pytest_cache",
-"dist",
-"build",
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    "node_modules",
+    ".mypy_cache",
+    ".pytest_cache",
+    "dist",
+    "build",
 }
 
 EXCLUDED_FILES = {
-".env",
-"Dockerfile",
-"docker-compose.yml",
-"podman-compose.yml",
+    ".env",
+    "Dockerfile",
+    "docker-compose.yml",
+    "podman-compose.yml",
 }
 
 ALLOWED_EXTENSIONS = {
-".py",
-".js",
-".ts",
-".jsx",
-".tsx",
-".json",
-".yaml",
-".yml",
-".toml",
-".md",
+    ".py",
+    ".js",
+    ".ts",
+    ".jsx",
+    ".tsx",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".md",
 }
 
 MAX_FILE_SIZE = 12_000   # prevent context explosion
 PREVIEW_LINES = 80       # LLM-friendly preview
 
 # ─────────────────────────────────────────────
-
 # Workspace Creation
-
 # ─────────────────────────────────────────────
 
-def create_workspace(source_path: Path) -> Path:
+def create_workspace(source_path: Path, workspaces_root: Path, prefix: str = "ws") -> Path:
     """
-    Create a sanitized, isolated copy of a codebase.
+    Create a sanitized, isolated copy of a codebase inside a shared workspaces folder.
+
+    A uniquely named subfolder (e.g. ws_3f2a1b4c) is created automatically inside
+    workspaces_root — you never need to worry about naming collisions.
+
+    Idempotent by design: if workspaces_root already contains a subfolder whose
+    name starts with the given prefix AND that folder is non-empty, it is assumed
+    to be a previously created workspace for this run and is returned as-is.
+    This prevents LangGraph re-running the validator on every node from spawning
+    multiple workspace copies.
+
+    Args:
+        source_path:     Path to the source codebase.
+        workspaces_root: Parent folder that holds all workspaces.
+                         Created automatically if it does not exist yet.
+        prefix:          Short label prepended to the workspace folder name.
+                         Defaults to "ws". Use something like the project name
+                         to make the folder easier to identify at a glance.
+
+    Returns:
+        The Path of the newly created (or already existing) workspace subfolder.
+
+    Raises:
+        FileNotFoundError: If source_path does not exist.
     """
-    temp_dir = Path(tempfile.mkdtemp(prefix="qa_"))
+    import uuid
 
-    _copy_filtered(Path(source_path), temp_dir)
+    source_path = Path(source_path).resolve()
+    workspaces_root = Path(workspaces_root).resolve()
 
-    return temp_dir
+    if not source_path.exists():
+        raise FileNotFoundError(f"Source path not found: {source_path}")
+
+    workspaces_root.mkdir(parents=True, exist_ok=True)
+
+    # ── Reuse guard ───────────────────────────────────────────────────────
+    # If a workspace with this prefix already exists and is non-empty, return
+    # it instead of creating a new one.  Covers the case where LangGraph
+    # re-instantiates QAState on every node transition.
+    existing = sorted(
+        p for p in workspaces_root.iterdir()
+        if p.is_dir() and p.name.startswith(f"{prefix}_")
+    )
+    if existing:
+        latest = existing[-1]  # most recent by lexicographic sort (uuid suffix)
+        if any(latest.iterdir()):
+            return latest
+    # ─────────────────────────────────────────────────────────────────────
+
+    workspace_name = f"{prefix}_{uuid.uuid4().hex[:8]}"
+    workspace_path = workspaces_root / workspace_name
+    workspace_path.mkdir()
+
+    _copy_filtered(source_path, workspace_path)
+
+    return workspace_path
+
 
 def _copy_filtered(src: Path, dst: Path):
     for item in src.iterdir():
-
-
         if _should_skip(item):
             continue
 
@@ -102,7 +145,6 @@ def _should_skip(path: Path) -> bool:
     if path.is_file():
         if path.name in EXCLUDED_FILES:
             return True
-
         if path.suffix not in ALLOWED_EXTENSIONS:
             return True
 
@@ -110,9 +152,7 @@ def _should_skip(path: Path) -> bool:
 
 
 # ─────────────────────────────────────────────
-
 # Codebase Inspection (LLM-Optimized)
-
 # ─────────────────────────────────────────────
 
 def build_tree(workspace_path: Path) -> str:
@@ -134,23 +174,21 @@ def build_tree(workspace_path: Path) -> str:
 
 
 def read_codebase(
-workspace_path: str | Path,
-focus_files: Optional[List[str]] = None,
-preview_only: bool = True,
+    workspace_path: str | Path,
+    focus_files: Optional[List[str]] = None,
+    preview_only: bool = True,
 ) -> tuple[str, str]:
     """
     Smart codebase reader for LLMs.
 
-    ```
     Modes:
     - Full scan (first iteration)
     - Focused scan (later iterations)
     """
-
     _root = Path(workspace_path)
 
     if not _root.exists():
-        return "Error: workspace not found."
+        return "Error: workspace not found.", ""
 
     output = []
 
@@ -169,7 +207,6 @@ preview_only: bool = True,
         try:
             content = file.read_text(encoding="utf-8")
 
-            # truncate large files
             if len(content) > MAX_FILE_SIZE:
                 content = content[:MAX_FILE_SIZE] + "\n# [TRUNCATED]"
 
@@ -183,15 +220,13 @@ preview_only: bool = True,
         except Exception as e:
             output.append(f"## FILE: {rel_path} (ERROR: {e})")
 
-    tree = build_tree if not preview_only else ""
+    tree = build_tree(_root) if not preview_only else ""
     code = "\n".join(output) if output else "Empty workspace."
     return code, tree
 
 
 # ─────────────────────────────────────────────
-
 # Patch Application (Refactor Agent Tool)
-
 # ─────────────────────────────────────────────
 
 @tool
@@ -199,10 +234,8 @@ def apply_patch(workspace_path: str, modified_files: Dict[str, str]) -> str:
     """
     Applies file-level patches to the workspace.
 
-    ```
     The agent must send FULL file contents (not diffs).
     """
-
     root = Path(workspace_path)
 
     if not root.exists():
@@ -213,22 +246,17 @@ def apply_patch(workspace_path: str, modified_files: Dict[str, str]) -> str:
     for rel_path, content in modified_files.items():
         try:
             file_path = root / rel_path
-
             file_path.parent.mkdir(parents=True, exist_ok=True)
-
             file_path.write_text(content, encoding="utf-8")
-
             results.append(f"UPDATED: {rel_path}")
-
         except Exception as e:
             results.append(f"ERROR: {rel_path} → {str(e)}")
 
     return "\n".join(results)
 
+
 # ─────────────────────────────────────────────
-
 # Focus Helper (VERY IMPORTANT)
-
 # ─────────────────────────────────────────────
 
 def extract_relevant_files_from_errors(errors: str) -> List[str]:
@@ -236,7 +264,6 @@ def extract_relevant_files_from_errors(errors: str) -> List[str]:
     Extract filenames from traceback/logs.
     Used to focus next iteration.
     """
-
     import re
 
     matches = re.findall(r'File "(.+?)"', errors or "")
@@ -257,7 +284,6 @@ def read_file(workspace_path: str, file_path: str) -> str:
     Use this when you need to inspect a specific file in detail.
     Prefer this over reading the entire codebase to save context.
     """
-
     root = Path(workspace_path)
     target = root / file_path
 
@@ -270,7 +296,6 @@ def read_file(workspace_path: str, file_path: str) -> str:
     try:
         content = target.read_text(encoding="utf-8")
 
-        # proteção de contexto
         if len(content) > 12000:
             content = content[:12000] + "\n# [TRUNCATED]"
 
@@ -286,7 +311,6 @@ def search_code(workspace_path: str, query: str) -> str:
     Searches codebase for matches in the query.
     """
     root = Path(workspace_path)
-
     results = []
 
     for file in root.rglob("*"):
@@ -295,10 +319,11 @@ def search_code(workspace_path: str, query: str) -> str:
                 content = file.read_text()
                 if query.lower() in content.lower():
                     results.append(file.relative_to(root).as_posix())
-            except:
+            except Exception:
                 pass
 
     return "\n".join(results[:20]) or "No matches found."
+
 
 @tool
 def apply_patch_diff(
@@ -317,7 +342,6 @@ def apply_patch_diff(
     - Only ONE match is allowed (to avoid unintended changes)
     - If multiple matches exist, the operation fails
     """
-
     root = Path(workspace_path)
     target = root / file_path
 
@@ -343,7 +367,6 @@ def apply_patch_diff(
             "Refine your search to be more specific."
         )
 
-    # ✅ safe replace
     updated = content.replace(search, replace)
 
     try:
@@ -370,12 +393,12 @@ def snapshot_workspace(path: Path) -> Dict[str, str]:
 
     return files
 
+
 def compute_diff(old: Dict[str, str], new: Dict[str, str]) -> Dict[str, str]:
     """
     Compute unified diff per file
     """
     diff_result = {}
-
     all_files = set(old.keys()) | set(new.keys())
 
     for file in all_files:
@@ -390,7 +413,6 @@ def compute_diff(old: Dict[str, str], new: Dict[str, str]) -> Dict[str, str]:
                 tofile="after/" + file,
                 lineterm=""
             )
-
             diff_result[file] = "\n".join(diff)
 
     return diff_result

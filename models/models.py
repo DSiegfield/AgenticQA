@@ -55,6 +55,35 @@ class Agents(BaseModel):
     security_probe: Agent = Field(default_factory=Agent)
     chaos: Agent = Field(default_factory=Agent)
 
+class OneHistory(BaseModel):
+
+    robustness_score: int = Field(
+        ...,
+        ge=0,
+        le=100,
+        description="Score assigned by the Arbitrator agent evaluating overall system robustness after this iteration (0 = broken, 100 = fully stable)"
+    )
+
+    code_analyst: str = Field(
+        ...,
+        description="Static analysis of the codebase highlighting structural issues, bad patterns, or potential logic flaws"
+    )
+
+    edge_case: str = Field(
+        ...,
+        description="Findings related to edge cases, unusual inputs, and boundary conditions that may break the system"
+    )
+
+    security: str = Field(
+        ...,
+        description="Security analysis identifying vulnerabilities such as injection risks, unsafe operations, or missing validations"
+    )
+
+    chaos: str = Field(
+        ...,
+        description="Results from chaos testing, including system behavior under stress, unexpected inputs, or unstable conditions"
+    )
+
 
 class HistoryRecord(BaseModel):
     """

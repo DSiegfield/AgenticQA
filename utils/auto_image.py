@@ -52,28 +52,25 @@ def detect_project_type(path: Path) -> Optional[str]:
 # ─────────────────────────────────────────────
 
 def compute_project_hash(path: Path, project_type: str) -> str:
-    """
-    Computes a hash based on dependency files.
-    Used to cache images.
-    """
-
     hasher = hashlib.sha256()
 
-    files_to_hash = []
-
+    # versão runtime
     if project_type == "python":
-        files_to_hash = [
-            path / "requirements.txt",
-            path / "pyproject.toml",
-        ]
+        hasher.update(_detect_python_version(path).encode())
 
     elif project_type == "node":
-        files_to_hash = [
-            path / "package.json",
-            path / "package-lock.json",
-        ]
+        hasher.update(_detect_node_version(path).encode())
 
-    for file in files_to_hash:
+    # ficheiros de deps (se existirem)
+    files = [
+        "requirements.txt",
+        "pyproject.toml",
+        "package.json",
+        "package-lock.json",
+    ]
+
+    for name in files:
+        file = path / name
         if file.exists():
             hasher.update(file.read_bytes())
 
@@ -92,10 +89,13 @@ FROM python:{version}-slim
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# evita prompts interativos
+ENV PYTHONUNBUFFERED=1
 
-CMD ["pytest", "-q"]
+# instala pip tools básicos
+RUN pip install --no-cache-dir pytest
+
+CMD ["bash", "-c", "if [ -f requirements.txt ]; then pip install -r requirements.txt; fi && pytest -q"]
 """
 
 
@@ -107,13 +107,8 @@ FROM node:{version}-alpine
 
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm install
-
-CMD ["npm", "test"]
+CMD ["sh", "-c", "if [ -f package.json ]; then npm install; fi && npm test"]
 """
-
-
 # ─────────────────────────────────────────────
 # Image Build
 # ─────────────────────────────────────────────
