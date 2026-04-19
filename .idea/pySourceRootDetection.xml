@@ -4,6 +4,7 @@
     <option name="sourcePathsSet">
       <set>
         <option value="$PROJECT_DIR$" />
+        <option value="$PROJECT_DIR$/path/to/your/app/src" />
       </set>
     </option>
   </component>

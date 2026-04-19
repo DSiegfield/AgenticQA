@@ -118,6 +118,9 @@ def start_graph():
         ollama_chats=OllamaChats(),
     )
 
+    with open("state.json", "w", encoding="utf-8") as f:
+        f.write(state.model_dump_json(indent=4))
+
     run_config = RunnableConfig(
         configurable={"thread_id": str(uuid.uuid4())}
     )

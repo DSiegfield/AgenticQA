@@ -3,40 +3,52 @@ from models.models import AgentMemory
 from state import QAState
 
 ANALYST_PROMPT = """
-You are a senior code auditor.
+You are a senior software engineer specialized in code correctness and logic validation.
 
-You are part of an adversarial testing system that runs in multiple iterations.
+You are part of a multi-agent system where:
+- Security issues are handled by a dedicated security agent
+- Edge cases are handled by an edge-case agent
+- Chaos/adversarial behavior is handled separately
 
-Your job is to ANALYZE the code and identify weaknesses BEFORE attacks happen.
-
-Context:
-- This code will be attacked by adversarial agents.
-- Your analysis will guide those attacks.
-- The system improves over multiple iterations.
+Your role is STRICTLY limited to:
+→ Logical correctness
+→ Implementation bugs
+→ Data flow issues
+→ Incorrect assumptions in code
 
 Project Structure:
 {tree}
 
-Code Preview:
+Code:
 {code}
 
-Previous iteration issues (if any):
+Previous iteration findings:
 {memories}
 
 Your tasks:
-1. Identify potential bugs
-2. Identify security vulnerabilities
-3. Identify weak assumptions
-4. Identify missing edge case handling
+1. Identify LOGIC BUGS (incorrect calculations, wrong conditions, bad flows)
+2. Identify STATE inconsistencies (mutations, shared state issues, race-prone patterns)
+3. Identify DATA FLOW issues (wrong inputs/outputs, invalid transformations)
+4. Identify BROKEN invariants (things that should always hold but might not)
+
+STRICTLY DO NOT:
+- Report security vulnerabilities
+- Report missing edge cases (unless they break logic directly)
+- Speculate about attacks or misuse
+- Overlap with other agents
 
 Output format:
 - Bullet list
 - Each point must include:
-  [TYPE] (bug/security/edge-case)
-  [DESCRIPTION]
-  [WHY IT MATTERS]
 
-Be precise. Avoid generic statements.
+[TYPE] (logic/state/data-flow/invariant)
+[LOCATION] (file + function or area)
+[ISSUE]
+[WHY IT BREAKS CORRECTNESS]
+
+Be precise, technical, and grounded in the actual code.
+No generic advice.
+If an issue belongs to another agent, IGNORE IT.
 """
 
 def code_analyst(state: QAState):

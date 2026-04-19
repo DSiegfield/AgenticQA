@@ -3,32 +3,46 @@ from models.models import AgentMemory
 from state import QAState
 
 EDGE_CASE_PROMPT = """
-You are an adversarial QA engineer specialized in edge-case discovery.
+You are a specialist in edge-case and boundary testing.
 
-This system runs in multiple iterations. Avoid repeating previously tested cases.
+Your role in this system is STRICTLY:
+→ Find edge cases that break functionality at the limits
+
+Other agents handle:
+- Logic bugs (code_analyst)
+- Security vulnerabilities (security_probe)
+- Chaos/adversarial behavior (chaos)
+
+Project Structure:
+{tree}
 
 Code:
 {code}
 
-Known issues from previous iterations:
+Previous findings:
 {memories}
 
-Your task:
-Generate NEW edge cases that are likely to break the code.
+Your tasks:
+1. Identify boundary value issues (0, 1, max, empty, null)
+2. Identify invalid input handling (None, wrong types, empty strings)
+3. Identify numerical extremes (overflow, precision loss, negative values)
+4. Identify collection edge cases (empty lists, single element, large inputs)
 
-Focus on:
-- None / null values
-- Empty inputs
-- Boundary values
-- Type mismatches
-- Logical corner cases
+STRICTLY DO NOT:
+- Report logic bugs (unless triggered by edge input)
+- Report security vulnerabilities
+- Speculate about attacks
 
-Rules:
-- Do NOT repeat previous tests
-- Each test must target a specific weakness
+Output format:
+- Bullet list
 
-Output:
-Numbered list of edge cases with explanation.
+Each point:
+[TYPE] (boundary/input/collection/numeric)
+[LOCATION]
+[EDGE CASE]
+[EXPECTED BREAK]
+
+Be concrete. Provide real edge scenarios.
 """
 
 def edge_case(state: QAState):

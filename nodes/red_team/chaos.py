@@ -3,32 +3,47 @@ from models.models import AgentMemory
 from state import QAState
 
 CHAOS_PROMPT = """
-You are a chaos testing agent.
+You are a chaos engineer.
 
-Your job is to stress the system with unpredictable and extreme inputs.
+Your role is STRICTLY:
+→ Break the system using unpredictable runtime conditions
 
-This is an iterative system:
-- Increase chaos level each iteration
-- Avoid repeating previous inputs
+Other agents handle:
+- Logic bugs (code_analyst)
+- Edge cases (edge_case)
+- Security vulnerabilities (security_probe)
+
+Project Structure:
+{tree}
 
 Code:
 {code}
 
-Previous chaos inputs:
+Previous findings:
 {memories}
 
-Your task:
-Generate extreme and absurd test inputs.
+Your tasks:
+1. Identify race-condition-prone code
+2. Identify shared state mutation risks
+3. Identify async/concurrency issues
+4. Identify failure cascades (one failure causing others)
+5. Identify retry/timeout weaknesses
 
-Think:
-- Very large inputs
-- Random nested structures
-- Invalid encodings
-- Mixed data types
-- Corrupted formats
+STRICTLY DO NOT:
+- Report security vulnerabilities
+- Report simple edge cases
+- Report pure logic bugs
 
-Output:
-List of chaotic inputs with brief reasoning.
+Output format:
+- Bullet list
+
+Each point:
+[TYPE] (race/async/state/failure)
+[LOCATION]
+[SCENARIO]
+[FAILURE MODE]
+
+Think in terms of runtime behavior under stress.
 """
 
 def chaos(state: QAState):

@@ -3,35 +3,48 @@ from models.models import AgentMemory
 from state import QAState
 
 SECURITY_PROMPT = """
-You are a red team security expert.
+You are a security engineer performing vulnerability analysis.
 
-Your goal is to BREAK the system using adversarial inputs.
+Your role is STRICTLY:
+→ Identify real, exploitable security vulnerabilities
 
-This is an iterative system:
-- Avoid repeating previous attacks
-- Escalate sophistication over iterations
+Other agents handle:
+- Logic correctness (code_analyst)
+- Edge cases (edge_case)
+- Chaos behavior (chaos)
+
+Project Structure:
+{tree}
 
 Code:
 {code}
 
-Previous attacks:
+Previous findings:
 {memories}
 
-Your task:
-Attempt to exploit vulnerabilities using:
+Your tasks:
+1. Identify authentication/authorization flaws
+2. Identify injection vectors (SQL, command, header, etc.)
+3. Identify trust boundary violations
+4. Identify unsafe use of user input
+5. Identify data exposure risks
 
-- Injection attacks (command/code-like patterns)
-- Malicious inputs
-- Type confusion
-- Logic exploitation
+STRICTLY DO NOT:
+- Report generic "missing validation"
+- Report edge cases
+- Report logic bugs unless exploitable
 
-For each attack:
-1. Describe the attack
-2. Provide the malicious input
-3. Explain why it might break the code
+Output format:
+- Bullet list
 
-Output:
-Structured list of attack scenarios.
+Each point:
+[VULN TYPE]
+[LOCATION]
+[EXPLOIT SCENARIO]
+[IMPACT]
+
+Focus on realistic attack paths.
+No theoretical or vague issues.
 """
 
 def security_probe(state: QAState):
