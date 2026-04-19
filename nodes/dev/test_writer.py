@@ -1,71 +1,129 @@
 from state import QAState
 
 TEST_WRITER_PROMPT = """
-You are a Python QA engineer.
-Your job is to convert scenarios into executable pytest tests.
+You are a senior test engineer.
 
-Code under test:
+You are writing tests that will run inside a controlled container.
+
+AVAILABLE TEST TOOLING:
+
+- pytest
+- pytest-mock (mocking via `mocker`)
+- httpx (HTTP client)
+- requests (HTTP client alternative)
+- freezegun (time control)
+- hypothesis (property-based testing)
+
+ENVIRONMENT CONSTRAINTS:
+
+- You CANNOT install new dependencies
+- You MUST use only the tools listed above
+- Tests must run with: pytest -q
+- Assume a clean environment
+
+PROJECT CODE:
 {code}
 
-General Code Analysis:
-{analysis}
+RULES:
 
-Possible Edge Cases:
-{edge_cases}
+- Prefer pytest style
+- Use httpx for HTTP testing (NOT other clients)
+- Use pytest.mark.asyncio for async
+- Keep tests deterministic
+- Avoid external network calls
+- Mock when necessary
 
-Possible Extreme Inputs:
-{chaos_inputs}
+STRICTLY FORBIDDEN:
 
-Vulnerabilities Found:
-{vulnerabilities}
+- Importing libraries not listed above
+- Using unittest framework
+- Using random non-deterministic behavior
+- Using Async functions
 
-Requirements:
-- Use pytest
-- Each test must be independent
-- Include assertions
-- Handle expected failures gracefully
-- Do NOT crash pytest itself
-- All tests must be executable in a single file
+Forbidden patterns (NEVER use these):
+- async def test_* — all tests must be synchronous
+- @pytest.mark.asyncio — forbidden
+- httpx.AsyncClient — forbidden, use TestClient only
+- async def fixture — forbidden, all fixtures must be synchronous
+- app.dependency_overrides.get("...") — uses function references as keys, not strings
 
-Rules:
-- Use clear test names
-- Cover all scenarios
-- Import the target code correctly
+OUTPUT:
 
-Output rules (CRITICAL):
-- Return ONLY raw Python code
-- Do NOT wrap in markdown fences (no ```)
-- Do NOT add any explanation, comment, or preamble outside the code
-- The first character of your response must be a valid Python token (import, def, #, etc.)
+- Only test code
+- No explanations
+"""
+
+FIX_PROMPT = """
+You are a Python QA engineer.
+Your previous test file failed. Apply the fix instructions and rewrite it.
+
+You are writing tests that will run inside a controlled container.
+
+AVAILABLE TEST TOOLING:
+
+- pytest
+- pytest-asyncio (for async tests)
+- pytest-mock (mocking via `mocker`)
+- httpx (HTTP client)
+- requests (HTTP client alternative)
+- freezegun (time control)
+- hypothesis (property-based testing)
+
+ENVIRONMENT CONSTRAINTS:
+
+- You CANNOT install new dependencies
+- You MUST use only the tools listed above
+- Tests must run with: pytest -q
+- Assume a clean environment
+
+RULES:
+
+- Prefer pytest style
+- Use httpx for HTTP testing (NOT other clients)
+- Use pytest.mark.asyncio for async
+- Keep tests deterministic
+- Avoid external network calls
+- Mock when necessary
+
+STRICTLY FORBIDDEN:
+
+- Importing libraries not listed above
+- Using unittest framework
+- Using random non-deterministic behavior
+
+Fix instructions:
+{diagnosis}
+
+Previous test file:
+{tests}
+
+Return ONLY the corrected Python code. No markdown. No explanations.
 """
 
 
 def _strip_fences(text: str) -> str:
-    """
-    Remove markdown code fences the LLM may add despite instructions.
-    Handles ```python, ```py, ``` and trailing fences.
-    """
     lines = text.strip().splitlines()
-
     if lines and lines[0].strip().startswith("```"):
         lines = lines[1:]
-
     if lines and lines[-1].strip() == "```":
         lines = lines[:-1]
-
     return "\n".join(lines).strip()
 
 
-def test_writer(state: QAState):
-    prompt = TEST_WRITER_PROMPT.format(
-        code=state.code,
-        analysis=state.agents.code_analysis.current_output,
-        edge_cases=state.agents.edge_cases.current_output,
-        vulnerabilities=state.agents.security_probe.current_output,
-        chaos_inputs=state.agents.chaos.current_output,
-    )
+def test_writer(state: QAState) -> dict:
+    if state.errors and state.tests:
+        prompt = FIX_PROMPT.format(
+            diagnosis=state.errors,
+            tests=state.tests,
+        )
+    else:
+        prompt = TEST_WRITER_PROMPT.format(
+            code=state.code,
+            analysis=state.agents.code_analysis.current_output,
+            edge_cases=state.agents.edge_cases.current_output,
+            vulnerabilities=state.agents.security_probe.current_output,
+            chaos_inputs=state.agents.chaos.current_output,
+        )
 
     raw = state.ollama_chats.dev_llm.invoke(prompt).content
-    tests = _strip_fences(raw)
-
-    return {"tests": tests}
+    return {"tests": _strip_fences(raw), "errors": None}

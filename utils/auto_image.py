@@ -83,21 +83,27 @@ def compute_project_hash(path: Path, project_type: str) -> str:
 
 def generate_python_dockerfile(path: Path) -> str:
     version = _detect_python_version(path)
+    requirements_path = _get_or_create_requirements(path)
 
-    return f"""
-FROM python:{version}-slim
+    return f"""FROM python:{version}-slim
+    WORKDIR /app
+    ENV PYTHONUNBUFFERED=1
 
-WORKDIR /app
+    COPY {requirements_path} requirements.txt
+    RUN pip install --no-cache-dir -r requirements.txt
 
-# evita prompts interativos
-ENV PYTHONUNBUFFERED=1
+    RUN pip install --no-cache-dir \\
+        pytest \\
+        pytest-asyncio \\
+        pytest-mock \\
+        pytest-cov \\
+        httpx \\
+        requests \\
+        freezegun \\
+        hypothesis
 
-# instala pip tools básicos
-RUN pip install --no-cache-dir pytest
-
-CMD ["bash", "-c", "if [ -f requirements.txt ]; then pip install -r requirements.txt; fi && pytest -q"]
-"""
-
+    CMD ["pytest", "-q"]
+    """
 
 def generate_node_dockerfile(path: Path) -> str:
     version = _detect_node_version(path)
@@ -198,6 +204,21 @@ def build_project_image_stream(
     yield f"✅ Build complete: {image_tag}\n"
     yield ("DONE", image_tag)
 
+def cleanup_old_images(engine: str, prefix="arena-auto", keep_last=5):
+    cmd = [engine, "images", "--format", "{{.Repository}}:{{.Tag}} {{.CreatedAt}}"]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+
+    images = [
+        line for line in result.stdout.splitlines()
+        if line.startswith(prefix)
+    ]
+
+    # ordenar por data (simplificado)
+    images = images[::-1]
+
+    for img in images[keep_last:]:
+        tag = img.split()[0]
+        subprocess.run([engine, "rmi", "-f", tag])
 
 # ─────────────────────────────────────────────
 # Helpers
@@ -266,3 +287,29 @@ def _detect_node_version(path: Path) -> str:
         return nvmrc.read_text().strip().replace("v", "")
 
     return "20"
+
+
+def _get_or_create_requirements(path: Path) -> str:
+    """
+    Returns the requirements file path relative to the image build context.
+    If no requirements file exists, generates one from pip freeze and writes
+    it into the project folder.
+    """
+    candidates = ["requirements.txt", "requirements/base.txt", "requirements/prod.txt"]
+
+    for candidate in candidates:
+        if (path / candidate).exists():
+            return candidate
+
+    # None found — generate from the current environment
+    result = subprocess.run(
+        ["pip", "freeze"],
+        capture_output=True,
+        text=True,
+    )
+    requirements = result.stdout.strip()
+
+    req_file = path / "requirements.txt"
+    req_file.write_text(requirements, encoding="utf-8")
+
+    return "requirements.txt"

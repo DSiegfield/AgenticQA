@@ -1,3 +1,4 @@
+from networkx.readwrite.json_graph import tree
 
 from models.models import AgentMemory
 from state import QAState
@@ -48,6 +49,7 @@ Think in terms of runtime behavior under stress.
 
 def chaos(state: QAState):
     prompt = CHAOS_PROMPT.format(
+        tree=state.project_tree,
         code=state.code,
         memories=state.agents.chaos.retrieve_memories(),
     )

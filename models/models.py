@@ -84,6 +84,11 @@ class OneHistory(BaseModel):
         description="Results from chaos testing, including system behavior under stress, unexpected inputs, or unstable conditions"
     )
 
+    iteration: str = Field(
+        "Iteration 1, the code was already OK and passed on robustness score",
+        description="Everything was OK, no need for refactoring, just report"
+    )
+
 
 class HistoryRecord(BaseModel):
     """

@@ -6,7 +6,7 @@ from models.models import HistoryRecord
 
 
 def prepare_workspace(state: QAState):
-    code, tree = read_codebase(state.workspace)
+    code, tree = read_codebase(state.workspace, preview_only=False)
     return {
         "code": code,
         "project_tree": tree
@@ -84,5 +84,6 @@ def finish_iteration(state: QAState):
         "current_diff": None,
         "current_sandbox": None,
         "target_files": None,
+        "current_refactor_actions": None,
         "iteration_start_snapshot": None
     }

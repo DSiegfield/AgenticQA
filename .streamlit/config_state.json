@@ -8,7 +8,7 @@
   },
   "agents": {
     "dev_llm": {
-      "model": "qwen2.5-coder:1.5b",
+      "model": "qwen2.5-coder:3b",
       "icon": "🖥️",
       "temperature": 0.1,
       "top_k": 40,
@@ -16,7 +16,7 @@
       "num_ctx": 8192
     },
     "refactor_llm": {
-      "model": "qwen2.5-coder:1.5b",
+      "model": "qwen2.5-coder:3b",
       "icon": "🛠️",
       "temperature": 0.1,
       "top_k": 40,
@@ -24,7 +24,7 @@
       "num_ctx": 8192
     },
     "hacker_llm": {
-      "model": "qwen2.5-coder:1.5b",
+      "model": "qwen2.5-coder:3b",
       "icon": "🧑‍💻",
       "temperature": 0.7,
       "top_k": 40,
@@ -32,7 +32,7 @@
       "num_ctx": 8192
     },
     "judge_llm": {
-      "model": "qwen2.5-coder:1.5b",
+      "model": "qwen2.5-coder:3b",
       "icon": "🧑‍⚖️",
       "temperature": 0.2,
       "top_k": 40,
@@ -40,7 +40,7 @@
       "num_ctx": 4096
     }
   },
-  "max_iterations": 2,
+  "max_iterations": 1,
   "robustness_threshold": 74,
   "ollama_runtime": {
     "use_distrobox": false,

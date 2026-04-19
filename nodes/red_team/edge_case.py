@@ -47,6 +47,7 @@ Be concrete. Provide real edge scenarios.
 
 def edge_case(state: QAState):
     prompt = EDGE_CASE_PROMPT.format(
+        tree=state.project_tree,
         code=state.code,
         memories=state.agents.edge_cases.retrieve_memories(),
     )

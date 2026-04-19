@@ -49,6 +49,7 @@ No theoretical or vague issues.
 
 def security_probe(state: QAState):
     prompt = SECURITY_PROMPT.format(
+        tree=state.project_tree,
         code=state.code,
         memories=state.agents.security_probe.retrieve_memories(),
     )

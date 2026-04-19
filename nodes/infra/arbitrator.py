@@ -45,16 +45,16 @@ You are the Arbitrator in an adversarial software system. Analyze the provided P
 """
 
 
-def arbitrator(state: QAState):
-    if not state.code or not state.tests:
-        raise Exception("No tests provided")
+def arbitrator(state: QAState) -> dict:
+    """
+    Scores the test results already in state.current_sandbox_result.
+    Does NOT execute any code — that is test_judge's responsibility.
+    """
 
-    sandbox_result: SandboxResult = run_tests(
-        state = state,
-        test_code=state.tests,
-    )
+    sandbox_result = state.current_sandbox_result
+    if not sandbox_result:
+        raise ValueError("arbitrator: no sandbox result in state")
 
-    # 1. Setup Structured Output
     structured_llm = state.ollama_chats.judge_llm.with_structured_output(ArbitratorResponse)
 
     prompt = ARBITRATOR_PROMPT.format(
@@ -62,19 +62,16 @@ def arbitrator(state: QAState):
     )
 
     try:
-        # 2. Invoke (já retorna o objeto ArbitratorResponse)
         parsed: ArbitratorResponse = structured_llm.invoke(prompt)
         score = parsed.robustness_score
     except Exception as e:
-        # 3. Fallback simplificado se o LLM falhar na validação
-        print(f"LLM Structure Error: {e}")
+        print(f"arbitrator: LLM structured output failed ({e}), using fallback score")
         score = _fallback_score(sandbox_result)
-        # O fallback pode ser um dicionário ou objeto manual
-        parsed = None
 
-        # 4. Lógica de decisão
+    #TODO connect to state
     threshold = int(os.getenv("ROBUSTNESS_THRESHOLD", 95))
 
+    #TODO add to route
     if score >= threshold:
         status = "PASSED"
     elif state.iteration >= state.max_iterations:
@@ -83,9 +80,10 @@ def arbitrator(state: QAState):
         status = "ON GOING"
 
     return {
-        "current_sandbox_result": sandbox_result,
         "current_robustness_score": score,
+        "status": status,
     }
+
 # ─────────────────────────────────────────────
 
 # Helpers

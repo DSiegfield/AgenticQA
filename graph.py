@@ -10,7 +10,7 @@ from FE_state import init_state
 from llm import OllamaChats
 from state import QAState
 from nodes import *
-from nodes.routers import route_refactor_execute, route_error_analyst, route_after_arbitrator
+from nodes.routers import route_refactor_execute, route_error_analyst, route_after_arbitrator, route_after_test_judge
 from utils.workspace import apply_patch, read_file, search_code, create_workspace
 
 # ─────────────────────────────────────────────
@@ -35,6 +35,8 @@ builder.add_node("chaos",            chaos)
 builder.add_node("edge_case",        edge_case)
 builder.add_node("code_analyst",     code_analyst)
 builder.add_node("test_writer",      test_writer)
+builder.add_node("test_executor",    test_executor)
+builder.add_node("test_judge",       test_judge)
 builder.add_node("refactor_plan",    refactor_plan)
 builder.add_node("refactor_execute", refactor_execute)
 builder.add_node("arbitrator",       arbitrator)
@@ -54,7 +56,17 @@ builder.add_edge("code_analyst",      "edge_case")
 builder.add_edge("edge_case",         "security_probe")
 builder.add_edge("security_probe",    "chaos")
 builder.add_edge("chaos",             "test_writer")
-builder.add_edge("test_writer",       "arbitrator")
+builder.add_edge("test_writer", "test_executor")
+builder.add_edge("test_executor", "test_judge")
+
+builder.add_conditional_edges(
+    "test_judge",
+    route_after_test_judge,
+    {
+        "test_writer": "test_writer",
+        "arbitrator": "arbitrator",
+    },
+)
 
 builder.add_conditional_edges(
     "arbitrator",

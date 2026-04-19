@@ -30,6 +30,7 @@ class QAState(BaseModel):
     agents: Agents = Field(default_factory=Agents)
 
     # tests
+    test_attempts: int = 0
     tests: Optional[str] = None
     test_results: Optional[str] = None
     errors: Optional[str] = None
@@ -46,5 +47,6 @@ class QAState(BaseModel):
     current_sandbox_result: Optional[SandboxResult] = None
     current_robustness_score: Optional[int] = None
     current_refactor_plan: Optional[RefactorPlan] = None
+    current_refactor_actions : Optional[str] = None
     report: Optional[str] = None
     status: Literal["ON GOING", "MAX ITERATIONS REACHED", "PASSED"] = "ON GOING"

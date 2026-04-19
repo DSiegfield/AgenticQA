@@ -72,13 +72,13 @@ def refactor_execute(state: QAState):
         for c in plan.changes
     ])
 
-    response = state.agents.refractor_llm.invoke(
+    response = state.ollama_chats.refactor_llm.invoke(
         REFACTOR_EXEC_PROMPT.format(
             instructions=instructions
         )
     )
 
     return {
-        "last_refactor_action": instructions,
+        "current_refactor_actions": instructions,
         #"last_tool_output": response
     }
