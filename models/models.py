@@ -55,13 +55,18 @@ class Agents(BaseModel):
     security_probe: Agent = Field(default_factory=Agent)
     chaos: Agent = Field(default_factory=Agent)
 
-class OneHistory(BaseModel):
+class IterationMidHistory(BaseModel):
 
     robustness_score: int = Field(
         ...,
         ge=0,
         le=100,
         description="Score assigned by the Arbitrator agent evaluating overall system robustness after this iteration (0 = broken, 100 = fully stable)"
+    )
+
+    sandbox_result: SandboxResult = Field(
+        ...,
+        description="Execution results from the sandbox environment, including test outcomes, errors, and failure summaries"
     )
 
     code_analyst: str = Field(
@@ -85,7 +90,7 @@ class OneHistory(BaseModel):
     )
 
     iteration: str = Field(
-        "Iteration 1, the code was already OK and passed on robustness score",
+        "Iteration ",
         description="Everything was OK, no need for refactoring, just report"
     )
 

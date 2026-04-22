@@ -5,7 +5,7 @@ from typing import Optional, List, Dict, Literal
 from pydantic import BaseModel, Field
 
 from llm import OllamaChats
-from models.models import Agents, SandboxResult, HistoryRecord
+from models.models import Agents, SandboxResult, HistoryRecord, IterationMidHistory
 from models.responses import RefactorPlan
 
 
@@ -38,6 +38,7 @@ class QAState(BaseModel):
     # iterations
     iteration: int = 0
     max_iterations: int = int(os.getenv("MAX_ITERATIONS", 5))
+    current_mid_history: Optional[IterationMidHistory] = None
     history: List[HistoryRecord] = Field(default_factory=list)
 
     # Current Data

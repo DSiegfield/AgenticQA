@@ -91,11 +91,14 @@ STRICTLY FORBIDDEN:
 - Using unittest framework
 - Using random non-deterministic behavior
 
-Fix instructions:
-{diagnosis}
+Code:
+{code}
 
 Previous test file:
 {tests}
+
+Fix instructions:
+{diagnosis}
 
 Return ONLY the corrected Python code. No markdown. No explanations.
 """
@@ -113,6 +116,7 @@ def _strip_fences(text: str) -> str:
 def test_writer(state: QAState) -> dict:
     if state.errors and state.tests:
         prompt = FIX_PROMPT.format(
+            code=state.code,
             diagnosis=state.errors,
             tests=state.tests,
         )

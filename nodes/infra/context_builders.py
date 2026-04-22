@@ -1,8 +1,10 @@
 import copy
 
+from altair.utils import deprecated
+
 from utils.workspace import read_codebase, snapshot_workspace, compute_diff
 from state import QAState
-from models.models import HistoryRecord
+from models.models import HistoryRecord, IterationMidHistory
 
 
 def prepare_workspace(state: QAState):
@@ -47,6 +49,26 @@ def track_diff(state: QAState):
         "current_diff": diff
     }
 
+def end_analysis(state: QAState):
+    _code_analyst = state.agents.code_analysis.retrieve_memory_from_iteration(state.iteration)
+    _edge_case = state.agents.edge_cases.retrieve_memory_from_iteration(state.iteration)
+    _security = state.agents.security_probe.retrieve_memory_from_iteration(state.iteration)
+    _chaos = state.agents.chaos.retrieve_memory_from_iteration(state.iteration)
+
+def save_mid_history(state: QAState):
+
+    history = IterationMidHistory(
+        sandbox_result=state.current_sandbox_result,
+        robustness_score=state.current_robustness_score,
+        code_analyst=state.agents.code_analysis.retrieve_memory_from_iteration(state.iteration),
+        edge_case=state.agents.edge_cases.retrieve_memory_from_iteration(state.iteration),
+        security=state.agents.security_probe.retrieve_memory_from_iteration(state.iteration),
+        chaos=state.agents.chaos.retrieve_memory_from_iteration(state.iteration),
+    )
+
+    return {
+        "current_mid_history": history
+    }
 
 def finish_iteration(state: QAState):
 
@@ -76,14 +98,16 @@ def finish_iteration(state: QAState):
     )
 
     return {
-        "iterations": state.iteration + 1,
+        "iteration": state.iteration + 1,
         "history": state.history + [history_record],
         #"current_record": None,
+        "current_mid_history": None,
         "current_robustness_score": None,
         "current_refactor_plan": None,
         "current_diff": None,
         "current_sandbox": None,
         "target_files": None,
         "current_refactor_actions": None,
-        "iteration_start_snapshot": None
+        "iteration_start_snapshot": None,
+        "test_attempts": 0
     }

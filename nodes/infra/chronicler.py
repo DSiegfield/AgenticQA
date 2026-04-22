@@ -1,7 +1,7 @@
 
 
 from models.responses import ChroniclerReport
-from models.models import OneHistory, HistoryRecord
+from models.models import IterationMidHistory, HistoryRecord
 from state import QAState
 
 CHRONICLER_PROMPT = """
@@ -38,15 +38,9 @@ Rules:
 
 def chronicler(state: QAState):
 
-    history : OneHistory | HistoryRecord
+    history : IterationMidHistory | HistoryRecord
     if len(state.history) == 0:
-        history = OneHistory(
-            robustness_score=state.current_robustness_score,
-            code_analyst=state.agents.code_analysis.retrieve_memory_from_iteration(state.iteration),
-            edge_case= state.agents.edge_cases.retrieve_memory_from_iteration(state.iteration),
-            security = state.agents.security_probe.retrieve_memory_from_iteration(state.iteration),
-            chaos = state.agents.chaos.retrieve_memory_from_iteration(state.iteration),
-        )
+        history = state.current_mid_history
     else: history = state.history
 
     prompt = CHRONICLER_PROMPT.format(

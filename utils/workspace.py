@@ -42,6 +42,7 @@ EXCLUDED_FILES = {
     "Dockerfile",
     "docker-compose.yml",
     "podman-compose.yml",
+    "test_arena.py"
 }
 
 ALLOWED_EXTENSIONS = {

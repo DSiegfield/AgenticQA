@@ -1,12 +1,13 @@
 import os
 import re
 import json
-from models.models import SandboxResult
+from models.models import SandboxResult, IterationMidHistory
 from state import QAState
 from utils.sandbox import run_tests
 from pydantic import BaseModel, Field
 
 class TestBreakdown(BaseModel):
+    code: int = Field(description="Number of failed tests related weak code")
     edge_case: int = Field(description="Number of failed tests related to edge cases.")
     security: int = Field(description="Number of failed tests related to security vulnerabilities.")
     chaos: int = Field(description="Number of failed tests related to unexpected system behavior or chaos engineering.")
@@ -79,9 +80,19 @@ def arbitrator(state: QAState) -> dict:
     else:
         status = "ON GOING"
 
+    history = IterationMidHistory(
+        robustness_score=score,
+        sandbox_result=state.current_sandbox_result,
+        code_analyst=state.agents.code_analysis.retrieve_memory_from_iteration(state.iteration),
+        edge_case=state.agents.edge_cases.retrieve_memory_from_iteration(state.iteration),
+        security=state.agents.security_probe.retrieve_memory_from_iteration(state.iteration),
+        chaos=state.agents.chaos.retrieve_memory_from_iteration(state.iteration),
+    )
+
     return {
         "current_robustness_score": score,
         "status": status,
+        "current_mid_history": history
     }
 
 # ─────────────────────────────────────────────

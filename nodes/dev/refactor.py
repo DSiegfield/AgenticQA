@@ -9,8 +9,8 @@ from state import QAState
 REFACTOR_PLAN_PROMPT = """
 You are a senior engineer fixing a real codebase.
 
-Errors:
-{errors}
+Full Sandbox Result:
+{sandbox}
 
 History:
 {history}
@@ -46,10 +46,17 @@ def refactor_plan(state: QAState):
     """
     structured_llm = state.ollama_chats.refactor_llm.with_structured_output(RefactorPlan)
 
+    _code_analyst = state.agents.code_analysis.retrieve_memory_from_iteration(state.iteration)
+    _edge_case = state.agents.edge_cases.retrieve_memory_from_iteration(state.iteration)
+    _security = state.agents.security_probe.retrieve_memory_from_iteration(state.iteration)
+    _chaos = state.agents.chaos.retrieve_memory_from_iteration(state.iteration)
+
+    state.current_sandbox_result
+
     response = structured_llm.invoke(
         REFACTOR_PLAN_PROMPT.format(
-            errors=state.errors,
-            history=state.history,
+            sandbox=state.current_sandbox_result,
+            history=state.current_mid_history,
             focus_files=state.target_files,
         )
     )

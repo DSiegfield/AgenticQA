@@ -31,10 +31,8 @@ def route_error_analyst(state: QAState) -> Literal["error_analyst_tools", "build
         return "error_analyst_tools"
     return "build_focused_context"
 
-def route_after_test_judge(state: QAState) -> str:
-    result = state.current_sandbox_result
-    attempts = state.test_attempts or 0
 
+def route_after_test_judge(state: QAState) -> str:
     # is_collection_error = (
     #     result is not None
     #     and result.return_code == 2
@@ -46,12 +44,11 @@ def route_after_test_judge(state: QAState) -> str:
     # if is_collection_error and attempts < 10:
     #     return "test_writer"
 
-    if state.errors and attempts < 10:
+    if state.errors and state.test_attempts < 10:
         return "test_writer"
 
-    state.test_attempts = 0
-
     return "arbitrator"
+
 
 def route_after_arbitrator(state: QAState) -> Literal["error_analyst", "chronicler"]:
     """
@@ -61,7 +58,7 @@ def route_after_arbitrator(state: QAState) -> Literal["error_analyst", "chronicl
 
     #TODO redo
 
-    if state.iteration  <= state.max_iterations:
+    if state.iteration  >= state.max_iterations:
         return "chronicler"
 
     return "error_analyst"
