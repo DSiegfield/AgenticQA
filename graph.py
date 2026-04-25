@@ -1,17 +1,20 @@
 import os
 import uuid
 
+from dotenv import load_dotenv
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import StateGraph, END
 from langgraph.prebuilt import ToolNode
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from FE_state import init_state
-from llm import OllamaChats
+from llm import LLMChats
 from state import QAState
 from nodes import *
 from nodes.routers import route_refactor_execute, route_error_analyst, route_after_arbitrator, route_after_test_judge
 from utils.workspace import apply_patch, read_file, search_code, create_workspace
+
+load_dotenv()
 
 # ─────────────────────────────────────────────
 # Graph definition
@@ -19,7 +22,10 @@ from utils.workspace import apply_patch, read_file, search_code, create_workspac
 
 builder = StateGraph(QAState)
 
-refactor_tools_node = ToolNode([apply_patch, read_file])
+refactor_tools_node = ToolNode(
+    tools=[apply_patch, read_file],
+    messages_key="refactor_messages",
+)
 error_analyst_node  = ToolNode([search_code, read_file])
 
 # Code Context
@@ -123,15 +129,17 @@ def start_graph():
     state = QAState(
         source_path=sandbox.source_code_path,
         workspace=workspace,
+        robustness_threshold=config.robustness_threshold,
         engine=sandbox.engine,
         container_timeout=sandbox.timeout,
         image=sandbox.image,
         max_iterations=config.max_iterations,
-        ollama_chats=OllamaChats(),
+        llm_chats=LLMChats(),
     )
 
     with open("state.json", "w", encoding="utf-8") as f:
         f.write(state.model_dump_json(indent=4))
+
 
     run_config = RunnableConfig(
         configurable={"thread_id": str(uuid.uuid4())}
@@ -139,9 +147,9 @@ def start_graph():
 
     with SqliteSaver.from_conn_string("data/checkpoints.db") as memory:
         graph = builder.compile(checkpointer=memory)
-        result = graph.invoke(state, config=run_config, debug=True)
+        result = graph.invoke(state, config=run_config, print_mode="updates")
 
-    return result.get("report")  # ChroniclerReport | None
+    return result.get("report"), result.get("history", [])
 
 
 if __name__ == "__main__":

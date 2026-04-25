@@ -1,19 +1,24 @@
 from typing import Self
 
 from altair.utils import Optional
+from dotenv import load_dotenv
+from langchain_core.language_models import BaseChatModel
 from langchain_ollama import ChatOllama
+from langchain_deepseek import ChatDeepSeek
+from langchain_core.runnables import Runnable
 from FE_state import init_state
 from utils.workspace import apply_patch, read_file
 from pydantic import BaseModel, model_validator, ConfigDict
 
+load_dotenv()
 
-class OllamaChats(BaseModel):
+class LLMChats(BaseModel):
     # Permite tipos que o Pydantic não conhece nativamente
     model_config = ConfigDict(arbitrary_types_allowed=True)
-    dev_llm: Optional[ChatOllama] = None
-    refactor_llm: Optional[ChatOllama] = None
-    hacker_llm: Optional[ChatOllama] = None
-    judge_llm: Optional[ChatOllama] = None
+    dev_llm: Optional[ChatDeepSeek | ChatOllama] = None
+    refactor_llm: Optional[ChatDeepSeek | ChatOllama] = None
+    hacker_llm: Optional[ChatDeepSeek | ChatOllama] = None
+    judge_llm: Optional[ChatDeepSeek | ChatOllama] = None
 
     @model_validator(mode='after')
     def activate_llms(self) -> Self:
@@ -22,11 +27,10 @@ class OllamaChats(BaseModel):
         """
         config = init_state()
 
-        self.dev_llm = config.agents["dev_llm"].generate_ollama_chat()
-        self.refactor_llm = config.agents["refactor_llm"].generate_ollama_chat()
-        self.refactor_llm.bind_tools(tools=[read_file, apply_patch])
-        self.hacker_llm = config.agents["hacker_llm"].generate_ollama_chat()
-        self.judge_llm = config.agents["judge_llm"].generate_ollama_chat()
+        self.dev_llm = config.agents["dev_llm"].generate_chat()
+        self.refactor_llm = config.agents["refactor_llm"].generate_chat()
+        self.hacker_llm = config.agents["hacker_llm"].generate_chat()
+        self.judge_llm = config.agents["judge_llm"].generate_chat()
 
         return self
 

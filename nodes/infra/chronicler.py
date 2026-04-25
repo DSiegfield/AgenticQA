@@ -47,7 +47,7 @@ def chronicler(state: QAState):
         history=history,
     )
 
-    structured_llm = state.ollama_chats.judge_llm.with_structured_output(ChroniclerReport)
+    structured_llm = state.llm_chats.judge_llm.with_structured_output(ChroniclerReport)
 
     response = structured_llm.invoke(prompt)
 

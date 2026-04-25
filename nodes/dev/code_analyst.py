@@ -54,11 +54,11 @@ If an issue belongs to another agent, IGNORE IT.
 def code_analyst(state: QAState):
     prompt = ANALYST_PROMPT.format(
         tree=state.project_tree,
-        code=state.code,
+        code=state.format_context,
         memories=state.agents.code_analysis.retrieve_memories()
     )
 
-    analysis = state.ollama_chats.dev_llm.invoke(prompt).content
+    analysis = state.llm_chats.dev_llm.invoke(prompt).content
 
     return {
         "agents":{

@@ -61,7 +61,7 @@ def test_judge(state: QAState) -> dict:
     if not needs_review or attempts >= MAX_TEST_ATTEMPTS:
         return {"test_attempts": attempts, "errors": None}
 
-    verdict = state.ollama_chats.judge_llm.invoke(
+    verdict = state.llm_chats.judge_llm.invoke(
         JUDGE_PROMPT.format(
             tests=state.tests,
             error=result.failures_summary or result.stdout,

@@ -1,5 +1,5 @@
 from typing import List, Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class FileChange(BaseModel):
@@ -69,6 +69,13 @@ class IterationReport(BaseModel):
     impact: str = Field(
         description="Effect of the changes (e.g., bug fixed, partial fix, regression)"
     )
+
+    @field_validator("planned_changes", "actual_changes", mode="before")
+    @classmethod
+    def coerce_to_list(cls, v):
+        if isinstance(v, str):
+            return [v] if v.strip() else []
+        return v
 
 
 class Vulnerability(BaseModel):

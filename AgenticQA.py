@@ -1,10 +1,14 @@
 import streamlit as st
 from pathlib import Path
+
+from dotenv import load_dotenv
+
 from FE_state import init_state
 from graph import start_graph
 from models.global_settings import GlobalSettings
 from models.responses import ChroniclerReport
 
+load_dotenv()
 st.set_page_config(page_title="LLM Control Center", layout="wide")
 
 SAVE_PATH = Path(".streamlit/config_state.json")
@@ -82,13 +86,14 @@ with st.expander("🔍 Preview do estado atual"):
 # ─────────────────────────────────────────────
 
 st.divider()
-st.subheader("🤖 Agent Execution")
+st.subheader("💻 Agent Execution")
 
 if st.button("🤖 Run LangGraph Agent", use_container_width=True, type="primary"):
     with st.spinner("O Agente está a processar..."):
         try:
-            report: ChroniclerReport | None = start_graph()
+            report, history = start_graph()
             st.session_state.last_report = report
+            st.session_state.last_history = history
         except Exception as e:
             st.error(f"Erro na execução do Grafo: {e}")
             st.session_state.last_report = None

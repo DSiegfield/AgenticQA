@@ -91,7 +91,7 @@ STRICTLY FORBIDDEN:
 - Using unittest framework
 - Using random non-deterministic behavior
 
-Code:
+Code Context:
 {code}
 
 Previous test file:
@@ -116,18 +116,18 @@ def _strip_fences(text: str) -> str:
 def test_writer(state: QAState) -> dict:
     if state.errors and state.tests:
         prompt = FIX_PROMPT.format(
-            code=state.code,
+            code=state.format_context,
             diagnosis=state.errors,
             tests=state.tests,
         )
     else:
         prompt = TEST_WRITER_PROMPT.format(
-            code=state.code,
+            code=state.format_context,
             analysis=state.agents.code_analysis.current_output,
             edge_cases=state.agents.edge_cases.current_output,
             vulnerabilities=state.agents.security_probe.current_output,
             chaos_inputs=state.agents.chaos.current_output,
         )
 
-    raw = state.ollama_chats.dev_llm.invoke(prompt).content
+    raw = state.llm_chats.dev_llm.invoke(prompt).content
     return {"tests": _strip_fences(raw), "errors": None}

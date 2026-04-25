@@ -15,6 +15,8 @@ ERROR_ANALYSIS_PROMPT = """
 You are a Debugging Specialist. 
 Your job is to analyze error logs and the project structure to identify EXACTLY which files are responsible for the failures.
 
+Always Ignore test_arena.py this is a testing file made from one test agent.
+
 Available tools:
 read_file: inspect a specific file
 search_code: try to find a piece of code in the codebase
@@ -35,10 +37,10 @@ def error_analyst(state: QAState):
     # 1. Prepara o contexto (Tree + Erros + Memória)
     prompt = ERROR_ANALYSIS_PROMPT.format(
         tree=state.project_tree,
-        errors=state.current_sandbox_result.failures_summary,
+        errors=state.current_sandbox_result.tests_failed,
     )
 
-    structured_llm = state.ollama_chats.dev_llm.with_structured_output(ErrorAnalysisResponse)
+    structured_llm = state.llm_chats.dev_llm.with_structured_output(ErrorAnalysisResponse)
     response = structured_llm.invoke(prompt)
 
     # 4. Retorno seguindo o seu padrão de State

@@ -13,10 +13,7 @@ Other agents handle:
 - Security vulnerabilities (security_probe)
 - Chaos/adversarial behavior (chaos)
 
-Project Structure:
-{tree}
-
-Code:
+Code Context:
 {code}
 
 Previous findings:
@@ -47,17 +44,16 @@ Be concrete. Provide real edge scenarios.
 
 def edge_case(state: QAState):
     prompt = EDGE_CASE_PROMPT.format(
-        tree=state.project_tree,
-        code=state.code,
+        code=state.format_context,
         memories=state.agents.edge_cases.retrieve_memories(),
     )
 
-    edge_cases = state.ollama_chats.hacker_llm.invoke(prompt).content
+    edge_cases = state.llm_chats.hacker_llm.invoke(prompt).content
     return {
         "agents": {
             "edge_cases": {
                 "current_output": edge_cases,
-                "memory_outputs": state.agents.code_analysis.memory_outputs + [AgentMemory(
+                "memory_outputs": state.agents.edge_cases.memory_outputs + [AgentMemory(
                     interation=state.iteration,
                     memory=edge_cases,
                 )],

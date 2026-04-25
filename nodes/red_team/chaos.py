@@ -14,10 +14,7 @@ Other agents handle:
 - Edge cases (edge_case)
 - Security vulnerabilities (security_probe)
 
-Project Structure:
-{tree}
-
-Code:
+Code Context:
 {code}
 
 Previous findings:
@@ -49,16 +46,15 @@ Think in terms of runtime behavior under stress.
 
 def chaos(state: QAState):
     prompt = CHAOS_PROMPT.format(
-        tree=state.project_tree,
-        code=state.code,
+        code=state.format_context,
         memories=state.agents.chaos.retrieve_memories(),
     )
 
-    chaos_inputs = state.ollama_chats.hacker_llm.invoke(prompt).content
+    chaos_inputs = state.llm_chats.hacker_llm.invoke(prompt).content
     return {
         "agents": {
-            "edge_cases": {
-                "chaos": chaos_inputs,
+            "chaos": {
+                "current_output": chaos_inputs,
                 "memory_outputs": state.agents.code_analysis.memory_outputs + [AgentMemory(
                     interation=state.iteration,
                     memory=chaos_inputs,

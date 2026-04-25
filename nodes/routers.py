@@ -1,5 +1,5 @@
 from typing import Literal
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, BaseMessage
 from state import QAState
 
 
@@ -17,7 +17,7 @@ def route_refactor_execute(state: QAState) -> Literal["refactor_tools", "track_d
     The node stores its last AIMessage in state.agents.refactor.current_output.
     """
     msg = state.current_refactor_actions
-    if _has_tool_calls(msg):
+    if isinstance(msg, BaseMessage) and _has_tool_calls(msg):
         return "refactor_tools"
     return "track_diff"
 
@@ -32,7 +32,7 @@ def route_error_analyst(state: QAState) -> Literal["error_analyst_tools", "build
     return "build_focused_context"
 
 
-def route_after_test_judge(state: QAState) -> str:
+def route_after_test_judge(state: QAState) -> Literal["test_writer", "arbitrator"]:
     # is_collection_error = (
     #     result is not None
     #     and result.return_code == 2
@@ -56,14 +56,11 @@ def route_after_arbitrator(state: QAState) -> Literal["error_analyst", "chronicl
     Route to chronicler when tests pass or max iterations reached.
     """
 
-    #TODO redo
+    # Não chegamos ao finish_iteration em early stop então max - 1
+    if state.iteration  >= state.max_iterations - 1:
+        return "chronicler"
 
-    if state.iteration  >= state.max_iterations:
+    if state.status != "ON GOING":
         return "chronicler"
 
     return "error_analyst"
-    # if state.status != "ON GOING":
-    #     return "chronicler"
-    # if state.errors:
-    #     return "error_analyst"
-    # return "chronicler"

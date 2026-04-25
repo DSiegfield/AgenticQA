@@ -1,11 +1,16 @@
 from pathlib import Path
-from typing import Optional, Literal, Dict
-from pydantic import BaseModel, Field
+from typing import Optional, Literal, Dict, Self
+
+from dotenv import load_dotenv
+from pydantic import BaseModel, Field, SecretStr, model_validator
 import os
 from langchain_ollama import ChatOllama
+from langchain_deepseek import ChatDeepSeek
 
+load_dotenv()
 
-DEFAULT_LLM = os.getenv("DEFAULT_LLM", "gemma4:e4b")
+DEFAULT_LLM = os.getenv("DEFAULT_LLM", None)
+DEFAULT_PROVIDER = os.getenv("DEFAULT_PROVIDER", None)
 
 class OllamaRuntimeConfig(BaseModel):
     use_distrobox: bool = False
@@ -13,20 +18,48 @@ class OllamaRuntimeConfig(BaseModel):
 
 
 class LLMConfig(BaseModel):
-    model: str
-    icon :Optional[str]= "🖥️"
-
+    model: str = DEFAULT_LLM
+    type: Literal["ollama", "deepseek"] = DEFAULT_PROVIDER
+    icon: Optional[str] = "🖥️"
     temperature: float = Field(0.1, ge=0.0, le=2.0)
-    top_k: int = Field(40, ge=1, le=200)
+    top_k: int = Field(40, ge=1, le=200)  # ollama only
     top_p: float = Field(0.9, ge=0.0, le=1.0)
-    num_ctx: int = Field(8192, ge=512, le=32768)
+    num_ctx: int = Field(8192, ge=512, le=32768)  # ollama only
+    max_tokens: int = Field(8192, ge=512, le=384000)  # deepseek only
+    # api_key: Optional[SecretStr] = Field(default=None)
+    #
+    # @model_validator(mode="after")
+    # def check_api_key(self) -> Self:
+    #     if self.type == "deepseek":
+    #         key = self.api_key or SecretStr(os.getenv("DEEPSEEK_API_KEY", ""))
+    #         if not key.get_secret_value():
+    #             raise ValueError("api_key é obrigatório para type='deepseek'")
+    #         self.api_key = key
+    #     return self
+
+    def generate_chat(self):
+
+        match self.type:
+
+            case "ollama": return self._generate_ollama_chat()
+            case "deepseek": return self._generate_deepseek_chat()
+            case _: raise KeyError(f"{self.type} does not exist")
+
     
-    def generate_ollama_chat(self) -> ChatOllama:
+    def _generate_ollama_chat(self) -> ChatOllama:
         return ChatOllama(
             model=self.model,
             top_k=self.top_k,
             top_p=self.top_p,
             num_ctx=self.num_ctx
+        )
+
+    def _generate_deepseek_chat(self) -> ChatDeepSeek:
+        return ChatDeepSeek(
+            model=self.model,
+            top_p=self.top_p,
+            max_tokens=self.max_tokens,
+            #api_key=SecretStr(self.api_key)
         )
     
 
@@ -45,20 +78,10 @@ class GlobalSettings(BaseModel):
 
     agents: Dict[str, LLMConfig] = Field(
         default_factory=lambda: {
-            "dev_llm": LLMConfig(model=DEFAULT_LLM),
-            "refactor_llm": LLMConfig(model=DEFAULT_LLM, icon="🛠️"),
-            "hacker_llm": LLMConfig(
-                model=DEFAULT_LLM,
-                icon="🧑‍💻",
-                temperature=0.7,
-                top_p=0.95
-            ),
-            "judge_llm": LLMConfig(
-                model=DEFAULT_LLM,
-                icon="🧑‍⚖️",
-                temperature=0.2,
-                num_ctx=4096
-            ),
+            "dev_llm": LLMConfig(),
+            "refactor_llm": LLMConfig(icon="🛠️"),
+            "hacker_llm": LLMConfig(icon="🧑‍💻"),
+            "judge_llm": LLMConfig(icon="🧑‍⚖️"),
         }
     )
 

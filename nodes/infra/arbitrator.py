@@ -56,7 +56,7 @@ def arbitrator(state: QAState) -> dict:
     if not sandbox_result:
         raise ValueError("arbitrator: no sandbox result in state")
 
-    structured_llm = state.ollama_chats.judge_llm.with_structured_output(ArbitratorResponse)
+    structured_llm = state.llm_chats.judge_llm.with_structured_output(ArbitratorResponse)
 
     prompt = ARBITRATOR_PROMPT.format(
         output=sandbox_result.failures_summary or sandbox_result.stdout
@@ -70,7 +70,7 @@ def arbitrator(state: QAState) -> dict:
         score = _fallback_score(sandbox_result)
 
     #TODO connect to state
-    threshold = int(os.getenv("ROBUSTNESS_THRESHOLD", 95))
+    threshold = state.robustness_threshold
 
     #TODO add to route
     if score >= threshold:
