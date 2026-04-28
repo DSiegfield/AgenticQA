@@ -55,6 +55,15 @@ if "images" not in st.session_state:
 
 current_images = st.session_state.images
 
+# ─────────────────────────────────────────────
+# ✅ AUTO BUILD OUTSIDE FORM (reacts immediately)
+# ─────────────────────────────────────────────
+
+auto_build = st.checkbox(
+    "🔧 Auto-build image from project",
+    value=True,
+    key="auto_build"
+)
 
 # ─────────────────────────────────────────────
 # FORM
@@ -68,7 +77,6 @@ with st.form("execution_form"):
         value=str(state.sandbox.source_code_path or ""),
     )
 
-    # ── NEW: workspace output folder ──────────────────────────────────────
     workspace_input = st.text_input(
         "🗂️ Workspace output folder:",
         placeholder="/home/arena-workspace",
@@ -79,23 +87,16 @@ with st.form("execution_form"):
         ),
     )
 
-
-    # ─────────────────────────────────────────────────────────────────────
-
     timeout = st.number_input(
         "SANDBOX_TIMEOUT (seconds)",
         value=int(state.sandbox.timeout),
         step=1
     )
 
-    auto_build = st.checkbox(
-        "🔧 Auto-build image from project",
-        value=True
-    )
-
     selected_image = st.selectbox(
         "Or select existing image:",
-        current_images
+        current_images,
+        disabled=auto_build  # ✅ disables when auto-build is checked
     )
 
     submit_exec = st.form_submit_button("Save Config")
@@ -109,17 +110,16 @@ if submit_exec:
 
     # ── Validate source path ──────────────────────────────────────────────
     path = Path(path_input)
-    workspace_input = Path(workspace_input)
+    workspace_path = Path(workspace_input)
 
     if not path_input or not path.exists():
         st.error("❌ Source path inválido ou não existe.")
         st.stop()
 
-    # ── Validate & create workspace folder ───────────────────────────────
-    if not workspace_input or not workspace_input.exists():
+    # ── Validate workspace folder ─────────────────────────────────────────
+    if not workspace_input or not workspace_path.exists():
         st.error("❌ Indica o folder de destino do workspace.")
         st.stop()
-
 
     engine = runtime.lower()
 
@@ -168,13 +168,17 @@ if submit_exec:
         st.success(f"✅ Image ready: {image_tag}")
         image = image_tag
 
+        # ✅ Invalidate cache and refresh dropdown for next render
+        get_images.clear()
+        st.session_state.images = get_images(runtime)
+
     # ─────────────────────────────
     # 📦 MANUAL IMAGE
     # ─────────────────────────────
 
     else:
 
-        if "Erro" in selected_image:
+        if "❌" in selected_image or "⚠️" in selected_image:
             st.error("❌ Imagem inválida.")
             st.stop()
 
@@ -187,13 +191,13 @@ if submit_exec:
     state.sandbox.engine = runtime
     state.sandbox.timeout = int(timeout)
     state.sandbox.source_code_path = path
-    state.sandbox.workspace_path = workspace_input
+    state.sandbox.workspace_path = workspace_path
     state.sandbox.image = image
 
     st.success("✅ Configurações atualizadas com sucesso!")
 
     # Preview command
     st.code(
-        f"{engine} run -v {workspace_input}:/app -w /app {image}",
+        f"{engine} run -v {workspace_path}:/app -w /app {image}",
         language="bash"
     )

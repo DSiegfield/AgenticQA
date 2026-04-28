@@ -55,7 +55,7 @@ def chaos(state: QAState):
         "agents": {
             "chaos": {
                 "current_output": chaos_inputs,
-                "memory_outputs": state.agents.code_analysis.memory_outputs + [AgentMemory(
+                "memory_outputs": state.agents.chaos.memory_outputs + [AgentMemory(
                     interation=state.iteration,
                     memory=chaos_inputs,
                 )],

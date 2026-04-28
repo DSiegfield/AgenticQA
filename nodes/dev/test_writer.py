@@ -47,6 +47,11 @@ Forbidden patterns (NEVER use these):
 - async def fixture — forbidden, all fixtures must be synchronous
 - app.dependency_overrides.get("...") — uses function references as keys, not strings
 
+CRITICAL:
+- You MUST write complete, runnable test files
+- NEVER truncate or summarize — output the full file
+- End the file with a newline after the last test function
+
 OUTPUT:
 
 - Only test code
@@ -90,6 +95,11 @@ STRICTLY FORBIDDEN:
 - Importing libraries not listed above
 - Using unittest framework
 - Using random non-deterministic behavior
+
+CRITICAL:
+- You MUST write complete, runnable test files
+- NEVER truncate or summarize — output the full file
+- End the file with a newline after the last test function
 
 Code Context:
 {code}

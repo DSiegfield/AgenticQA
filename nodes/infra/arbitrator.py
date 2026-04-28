@@ -81,6 +81,7 @@ def arbitrator(state: QAState) -> dict:
         status = "ON GOING"
 
     history = IterationMidHistory(
+        iteration=state.iteration,
         robustness_score=score,
         sandbox_result=state.current_sandbox_result,
         code_analyst=state.agents.code_analysis.retrieve_memory_from_iteration(state.iteration),

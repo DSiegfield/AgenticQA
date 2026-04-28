@@ -1,5 +1,7 @@
 
 
+from typing import List
+
 from models.responses import ChroniclerReport
 from models.models import IterationMidHistory, HistoryRecord
 from state import QAState
@@ -38,13 +40,17 @@ Rules:
 
 def chronicler(state: QAState):
 
-    history : IterationMidHistory | HistoryRecord
-    if len(state.history) == 0:
-        history = state.current_mid_history
-    else: history = state.history
+    # history : List[IterationMidHistory | HistoryRecord]
+    # if len(state.history) == 0:
+    #     history = [state.current_mid_history]
+    # else: history = state.history
+    
+    # if state.current_mid_history:
+    #     if not history or history[-1].iteration != state.current_mid_history.iteration:
+    state.history.append(state.current_mid_history)
 
     prompt = CHRONICLER_PROMPT.format(
-        history=history,
+        history=state.history,
     )
 
     structured_llm = state.llm_chats.judge_llm.with_structured_output(ChroniclerReport)
