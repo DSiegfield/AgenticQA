@@ -115,6 +115,7 @@ WORKDIR /app
 
 CMD ["sh", "-c", "if [ -f package.json ]; then npm install; fi && npm test"]
 """
+
 # ─────────────────────────────────────────────
 # Image Build
 # ─────────────────────────────────────────────
@@ -167,7 +168,7 @@ def build_project_image_stream(
         # 🧱 WRITE DOCKERFILE
         # ─────────────────────────────
 
-        (build_dir / "Dockerfile").write_text(dockerfile)
+        (build_dir / "Dockerfile").write_text(dockerfile, encoding="utf-8")  # ✅ fix
 
         yield f"📦 Building image: {image_tag}\n"
 
@@ -188,7 +189,9 @@ def build_project_image_stream(
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
-            bufsize=1
+            encoding="utf-8",   # ✅ fix — força UTF-8 em vez de cp1252
+            errors="replace",   # ✅ fix — caracteres inválidos viram '?' em vez de crashar
+            bufsize=1,
         )
 
         # 🔥 STREAM OUTPUT
@@ -206,7 +209,7 @@ def build_project_image_stream(
 
 def cleanup_old_images(engine: str, prefix="arena-auto", keep_last=5):
     cmd = [engine, "images", "--format", "{{.Repository}}:{{.Tag}} {{.CreatedAt}}"]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")  # ✅ fix
 
     images = [
         line for line in result.stdout.splitlines()
@@ -227,12 +230,11 @@ def cleanup_old_images(engine: str, prefix="arena-auto", keep_last=5):
 def _image_exists(engine: str, tag: str) -> bool:
     try:
         cmd = [engine, "images", "-q", tag]
-        result = subprocess.run(cmd, capture_output=True, text=True)
-
+        result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")  # ✅ fix
         return bool(result.stdout.strip())
     except Exception:
         return False
-    
+
 def _detect_python_version(path: Path) -> str:
     """
     Detect Python version from project files.
@@ -242,9 +244,7 @@ def _detect_python_version(path: Path) -> str:
     # pyproject.toml
     pyproject = path / "pyproject.toml"
     if pyproject.exists():
-        content = pyproject.read_text()
-
-        import re
+        content = pyproject.read_text(encoding="utf-8")  # ✅ fix
         match = re.search(r'requires-python\s*=\s*"[>=~^]*([\d\.]+)', content)
         if match:
             return match.group(1)[:4]
@@ -252,15 +252,14 @@ def _detect_python_version(path: Path) -> str:
     # .python-version
     pyenv = path / ".python-version"
     if pyenv.exists():
-        return pyenv.read_text().strip()
+        return pyenv.read_text(encoding="utf-8").strip()  # ✅ fix
 
     # runtime.txt
     runtime = path / "runtime.txt"
     if runtime.exists():
-        return runtime.read_text().strip().replace("python-", "")
+        return runtime.read_text(encoding="utf-8").strip().replace("python-", "")  # ✅ fix
 
     return "3.11"
-
 
 
 def _detect_node_version(path: Path) -> str:
@@ -271,8 +270,7 @@ def _detect_node_version(path: Path) -> str:
     pkg = path / "package.json"
 
     if pkg.exists():
-        data = json.loads(pkg.read_text())
-
+        data = json.loads(pkg.read_text(encoding="utf-8"))  # ✅ fix
         engines = data.get("engines", {})
         node_version = engines.get("node")
 
@@ -284,7 +282,7 @@ def _detect_node_version(path: Path) -> str:
     # .nvmrc
     nvmrc = path / ".nvmrc"
     if nvmrc.exists():
-        return nvmrc.read_text().strip().replace("v", "")
+        return nvmrc.read_text(encoding="utf-8").strip().replace("v", "")  # ✅ fix
 
     return "20"
 
@@ -306,10 +304,11 @@ def _get_or_create_requirements(path: Path) -> str:
         ["pip", "freeze"],
         capture_output=True,
         text=True,
+        encoding="utf-8",  # ✅ fix
     )
     requirements = result.stdout.strip()
 
     req_file = path / "requirements.txt"
-    req_file.write_text(requirements, encoding="utf-8")
+    req_file.write_text(requirements, encoding="utf-8")  # ✅ fix
 
     return "requirements.txt"

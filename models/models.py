@@ -1,6 +1,6 @@
 
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Dict, Optional
 
 from models.responses import RefactorPlan
 
@@ -56,95 +56,68 @@ class Agents(BaseModel):
     chaos: Agent = Field(default_factory=Agent)
 
 class IterationMidHistory(BaseModel):
-
-    robustness_score: int = Field(
-        ...,
-        ge=0,
-        le=100,
-        description="Score assigned by the Arbitrator agent evaluating overall system robustness after this iteration (0 = broken, 100 = fully stable)"
-    )
-
-    sandbox_result: SandboxResult = Field(
-        ...,
-        description="Execution results from the sandbox environment, including test outcomes, errors, and failure summaries"
-    )
-
-    code_analyst: str = Field(
-        ...,
-        description="Static analysis of the codebase highlighting structural issues, bad patterns, or potential logic flaws"
-    )
-
-    edge_case: str = Field(
-        ...,
-        description="Findings related to edge cases, unusual inputs, and boundary conditions that may break the system"
-    )
-
-    security: str = Field(
-        ...,
-        description="Security analysis identifying vulnerabilities such as injection risks, unsafe operations, or missing validations"
-    )
-
-    chaos: str = Field(
-        ...,
-        description="Results from chaos testing, including system behavior under stress, unexpected inputs, or unstable conditions"
-    )
-
-    iteration: str = Field(
-        "Iteration ",
-        description="Everything was OK, no need for refactoring, just report"
-    )
-
-
-class HistoryRecord(BaseModel):
     """
-    Represents a complete record of a single QA iteration,
-    including test results, analysis outputs, code changes, and scoring.
+    QA iteration BEFORE any refactor is applied.
+
+    Contains only analysis + test execution results.
     """
 
     iteration: int = Field(
         ...,
         ge=0,
-        description="Sequential iteration number of the QA loop (starting from 0 or 1 depending on system design)"
+        description="Iteration index. Starts at 0 and increments by 1 each cycle."
     )
 
     sandbox_result: SandboxResult = Field(
         ...,
-        description="Execution results from the sandbox environment, including test outcomes, errors, and failure summaries"
-    )
-
-    refactor_plan: RefactorPlan = Field(
-        ...,
-        description="Structured plan describing intended code changes, including root cause, affected files, and expected impact"
-    )
-
-    diff: dict[str, str] = Field(
-        ...,
-        description="File-level unified diffs representing the exact code changes applied during this iteration (before vs after refactor)"
+        description="Pytest execution result. Use this to understand failures, errors, and test outcomes."
     )
 
     robustness_score: int = Field(
         ...,
         ge=0,
         le=100,
-        description="Score assigned by the Arbitrator agent evaluating overall system robustness after this iteration (0 = broken, 100 = fully stable)"
+        description="System quality score. 0 = broken, 100 = stable. Used to decide if iteration should continue."
     )
 
     code_analyst: str = Field(
         ...,
-        description="Static analysis of the codebase highlighting structural issues, bad patterns, or potential logic flaws"
+        description="List of logic issues in the code. Focus on bugs, incorrect assumptions, and bad patterns."
     )
 
     edge_case: str = Field(
         ...,
-        description="Findings related to edge cases, unusual inputs, and boundary conditions that may break the system"
+        description="List of missing edge cases. Focus on boundary conditions and unusual inputs."
     )
 
     security: str = Field(
         ...,
-        description="Security analysis identifying vulnerabilities such as injection risks, unsafe operations, or missing validations"
+        description="List of security issues. Focus on vulnerabilities like injection, auth bypass, unsafe data handling."
     )
 
     chaos: str = Field(
         ...,
-        description="Results from chaos testing, including system behavior under stress, unexpected inputs, or unstable conditions"
+        description="List of instability issues. Focus on concurrency, race conditions, and unpredictable behavior."
+    )
+
+
+class HistoryRecord(IterationMidHistory):
+    """
+    COMPLETE QA iteration.
+
+    Includes:
+    - analysis
+    - test results
+    - refactor decision
+    - applied changes
+    """
+
+    refactor_plan: RefactorPlan = Field(
+        ...,
+        description="Planned fixes. Contains root cause, files to change, and intended solution."
+    )
+
+    diff: Dict[str, str] = Field(
+        ...,
+        description="Actual code changes. Key = file path, Value = unified diff. Use this to understand what changed."
     )

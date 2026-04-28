@@ -55,7 +55,7 @@ def security_probe(state: QAState):
         "agents": {
             "security_probe": {
                 "current_output": vulnerabilities,
-                "memory_outputs": state.agents.code_analysis.memory_outputs + [AgentMemory(
+                "memory_outputs": state.agents.security_probe.memory_outputs + [AgentMemory(
                     interation=state.iteration,
                     memory=vulnerabilities,
                 )],

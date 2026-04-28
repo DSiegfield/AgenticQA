@@ -12,6 +12,7 @@ from llm import LLMChats
 from state import QAState
 from nodes import *
 from nodes.routers import route_refactor_execute, route_error_analyst, route_after_arbitrator, route_after_test_judge
+from utils.runs import save_run
 from utils.workspace import apply_patch, read_file, search_code, create_workspace
 
 load_dotenv()
@@ -139,8 +140,7 @@ def start_graph():
 
     with open("state.json", "w", encoding="utf-8") as f:
         f.write(state.model_dump_json(indent=4))
-
-
+        
     run_config = RunnableConfig(
         configurable={"thread_id": str(uuid.uuid4())}
     )
@@ -148,6 +148,8 @@ def start_graph():
     with SqliteSaver.from_conn_string("data/checkpoints.db") as memory:
         graph = builder.compile(checkpointer=memory)
         result = graph.invoke(state, config=run_config, print_mode="updates")
+        
+    save_run(state=state)
 
     return result.get("report"), result.get("history", [])
 
