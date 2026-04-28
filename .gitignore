@@ -10,6 +10,8 @@ wheels/
 .venv
 
 .env
-.db
-.json
-.pckl
+
+# Files
+*.db
+*.json
+*.pckl
