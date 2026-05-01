@@ -1,14 +1,9 @@
 from typing import Literal
 from langchain_core.messages import AIMessage, BaseMessage
+
+from models.test_learning import load_lessons, SUMMARIZE_AFTER
 from state import QAState
-
-
-def _has_tool_calls(message) -> bool:
-    """Check if an AIMessage carries tool_calls."""
-    return (
-        isinstance(message, AIMessage)
-        and bool(getattr(message, "tool_calls", None))
-    )
+from utils.helpers import has_tool_calls
 
 
 def route_refactor_execute(state: QAState) -> Literal["refactor_tools", "track_diff"]:
@@ -17,9 +12,18 @@ def route_refactor_execute(state: QAState) -> Literal["refactor_tools", "track_d
     The node stores its last AIMessage in state.agents.refactor.current_output.
     """
     msg = state.current_refactor_actions
-    if isinstance(msg, BaseMessage) and _has_tool_calls(msg):
+    if isinstance(msg, BaseMessage) and has_tool_calls(msg):
         return "refactor_tools"
     return "track_diff"
+
+
+def route_test_writer(state: QAState) -> Literal["test_tools", "test_executor"]:
+    msg = state.current_test_message
+
+    if isinstance(msg, BaseMessage) and has_tool_calls(msg):
+        return "test_tools"
+
+    return "test_executor"
 
 
 def route_error_analyst(state: QAState) -> Literal["error_analyst_tools", "build_focused_context"]:
@@ -27,26 +31,18 @@ def route_error_analyst(state: QAState) -> Literal["error_analyst_tools", "build
     Replace tools_condition for error_analyst.
     """
     msg = state.target_files
-    if _has_tool_calls(msg):
+    if has_tool_calls(msg):
         return "error_analyst_tools"
     return "build_focused_context"
 
 
-def route_after_test_judge(state: QAState) -> Literal["test_writer", "arbitrator"]:
-    # is_collection_error = (
-    #     result is not None
-    #     and result.return_code == 2
-    #     and result.tests_passed == 0
-    #     and result.tests_failed == 0
-    #     and result.tests_error >= 1
-    # )
-    # # TODO MAX ATTENDS
-    # if is_collection_error and attempts < 10:
-    #     return "test_writer"
+#
 
+def route_after_test_judge(state: QAState) -> Literal["test_writer", "arbitrator", "lessons_summarizer"]:
     if state.errors and state.test_attempts < 10:
+        if len(load_lessons().lessons) >= SUMMARIZE_AFTER:
+            return "lessons_summarizer"
         return "test_writer"
-
     return "arbitrator"
 
 
@@ -64,3 +60,5 @@ def route_after_arbitrator(state: QAState) -> Literal["error_analyst", "chronicl
         return "chronicler"
 
     return "error_analyst"
+
+

@@ -1,10 +1,10 @@
 {
   "sandbox": {
-    "engine": "Docker",
-    "image": "arena-auto:22c3d68200bf",
+    "engine": "Podman",
+    "image": "localhost/arena-auto:4a5fbe65f3cd",
     "timeout": 60,
-    "source_code_path": "D:\\final-rumos\\marketapi\\marketapi_v2",
-    "workspace_path": "D:\\final-rumos\\QATests"
+    "source_code_path": "/home/dsantos/dev/marketapi_v2",
+    "workspace_path": "/home/dsantos/dev/QAWorkspaces"
   },
   "agents": {
     "dev_llm": {
@@ -15,7 +15,7 @@
       "top_k": 40,
       "top_p": 0.9,
       "num_ctx": 8192,
-      "max_tokens": 40960
+      "max_tokens": 65088
     },
     "refactor_llm": {
       "model": "deepseek-chat",
@@ -25,7 +25,7 @@
       "top_k": 40,
       "top_p": 0.9,
       "num_ctx": 8192,
-      "max_tokens": 40960
+      "max_tokens": 65088
     },
     "hacker_llm": {
       "model": "deepseek-chat",
@@ -35,7 +35,7 @@
       "top_k": 40,
       "top_p": 0.9,
       "num_ctx": 8192,
-      "max_tokens": 8192
+      "max_tokens": 65088
     },
     "judge_llm": {
       "model": "deepseek-chat",
@@ -45,7 +45,7 @@
       "top_k": 40,
       "top_p": 0.9,
       "num_ctx": 8192,
-      "max_tokens": 8192
+      "max_tokens": 65088
     }
   },
   "max_iterations": 2,

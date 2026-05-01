@@ -1,0 +1,229 @@
+from langchain_core.messages import HumanMessage, AIMessage
+from state import QAState
+from utils.workspace import read_file
+
+
+TEST_WRITER_PROMPT = """
+You are a senior test engineer.
+
+You are writing tests that will run inside a controlled container.
+
+Workspace path: {workspace}
+
+Project structure:
+{tree}
+
+Target files:
+{target_files}
+
+Signals:
+- Code Analysis: {code_analyst}
+- Edge Cases: {edge_cases}
+- Security: {security}
+- Chaos: {chaos_inputs}
+
+Existing tests (if any):
+{tests}
+
+WORKFLOW:
+1. Use read_file to inspect the target files before writing tests
+2. The the next file, never read the same file more then once
+3. After reading all files, output the FULL test file (PYTHON CODE ONLY)
+
+AVAILABLE TEST TOOLING:
+- pytest
+- pytest-mock (mocking via `mocker`)
+- httpx (HTTP client)
+- requests (HTTP client alternative)
+- freezegun (time control)
+- hypothesis (property-based testing)
+
+ENVIRONMENT CONSTRAINTS:
+- You CANNOT install new dependencies
+- You MUST use only the tools listed above
+- Tests must run with: pytest -q
+- Assume a clean environment
+
+RULES:
+- Prefer pytest style
+- Use httpx TestClient for HTTP testing
+- Keep tests deterministic
+- Avoid external network calls
+- Mock when necessary
+- Keep the file under 1000 lines
+
+CRITICAL FIXTURE RULES:
+- ALL fixtures MUST have @pytest.fixture decorator
+- Class-based tests MUST declare fixtures as method parameters: def test_x(self, client)
+- NEVER call a fixture manually inside a test
+- The TestClient must be created inside the fixture body, not at module level
+- Example of correct fixture:
+
+  @pytest.fixture
+  def client():
+      from app.main import app
+      from fastapi.testclient import TestClient
+      return TestClient(app)
+
+STRICTLY FORBIDDEN:
+- async def test_* — all tests must be synchronous
+- @pytest.mark.asyncio — forbidden
+- httpx.AsyncClient — forbidden, use TestClient only
+- async def fixture — all fixtures must be synchronous
+- Importing libraries not listed above
+- Using unittest framework
+- Using random non-deterministic behavior
+
+TEST FILE EVOLUTION RULE:
+- If existing tests are provided above:
+  - Preserve valid tests
+  - Add new ones based on signals
+  - Avoid duplication
+  - Keep structure clean
+
+OUTPUT:
+- Only test code
+- No explanations
+- No markdown fences
+"""
+
+FIX_PROMPT = """
+You are a Python QA engineer fixing a failing test file.
+
+Your previous test file failed. Apply the fix instructions and rewrite it.
+
+AVAILABLE TEST TOOLING:
+- pytest
+- pytest-mock (mocking via `mocker`)
+- httpx (HTTP client)
+- requests (HTTP client alternative)
+- freezegun (time control)
+- hypothesis (property-based testing)
+
+ENVIRONMENT CONSTRAINTS:
+- You CANNOT install new dependencies
+- You MUST use only the tools listed above
+- Tests must run with: pytest -q
+- Assume a clean environment
+
+RULES:
+- Prefer pytest style
+- Keep tests deterministic
+- Avoid external network calls
+- Mock when necessary
+- Keep the file under 1000 lines
+
+CRITICAL FIXTURE RULES:
+- ALL fixtures MUST have @pytest.fixture decorator
+- Class-based tests MUST declare fixtures as method parameters: def test_x(self, client)
+- NEVER call a fixture manually inside a test
+- Example of correct fixture:
+
+  @pytest.fixture
+  def client():
+      from app.main import app
+      from fastapi.testclient import TestClient
+      return TestClient(app)
+
+CRITICAL STORE RULES:
+- Stores like notifications, shipments, events, import_jobs, audit_log may be FUNCTIONS not dicts
+- NEVER import or access these stores directly in tests
+- NEVER do notifications[id], shipments[id], etc.
+- Test ONLY through the HTTP API
+
+STRICTLY FORBIDDEN:
+- async def test_* — all tests must be synchronous
+- @pytest.mark.asyncio — forbidden
+- httpx.AsyncClient — forbidden, use TestClient only
+- async def fixture — all fixtures must be synchronous
+- Importing libraries not listed above
+- Using unittest framework
+- Using random non-deterministic behavior
+
+CRITICAL OUTPUT RULES:
+- You MUST write a complete, runnable test file
+- NEVER truncate or summarize — output the full file
+- End the file with a newline after the last test function
+- No markdown fences, no explanations
+
+Previous test file:
+{tests}
+
+Fix instructions:
+{diagnosis}
+
+OUTPUT:
+- Only test code
+- No explanations
+- No Comments
+- No markdown fences
+"""
+
+
+def _strip_fences(text: str) -> str:
+    lines = text.strip().splitlines()
+    if lines and lines[0].strip().startswith("```"):
+        lines = lines[1:]
+    if lines and lines[-1].strip() == "```":
+        lines = lines[:-1]
+    return "\n".join(lines).strip()
+
+
+def _prepend_store_fix(errors: str) -> str:
+    """Inject critical context when store function errors are detected."""
+    if "AttributeError: 'function'" in errors:
+        return (
+            "CRITICAL: Some stores (notifications, shipments, events, import_jobs, audit_log) "
+            "are FUNCTIONS, not dicts. Remove them from imports and from reset_store fixture. "
+            "Access ONLY via HTTP API — never access store variables directly in tests.\n\n"
+            + errors
+        )
+    return errors
+
+
+def test_writer(state: QAState) -> dict:
+
+    if state.errors and state.tests:
+        # ── Fix mode ──────────────────────────────────────────────────────────
+        llm = state.llm_chats.dev_llm
+        diagnosis = _prepend_store_fix(state.errors)
+        prompt = FIX_PROMPT.format(
+            diagnosis=diagnosis,
+            tests=state.tests,
+        )
+        messages = [HumanMessage(content=prompt)]
+    else:
+        # ── Write mode ────────────────────────────────────────────────────────
+        llm = state.llm_chats.dev_llm.bind_tools([read_file])
+        prompt = TEST_WRITER_PROMPT.format(
+            workspace=state.workspace,
+            tree=state.project_tree,
+            target_files=state.target_files,
+            code_analyst=state.agents.code_analysis.current_output or "N/A",
+            edge_cases=state.agents.edge_cases.current_output or "N/A",
+            security=state.agents.security_probe.current_output or "N/A",
+            chaos_inputs=state.agents.chaos.current_output or "N/A",
+            tests=state.tests or "",
+        )
+        messages = [HumanMessage(content=prompt)]
+
+    # ── Continua o loop com histórico de tool calls ───────────────────────────
+    if state.test_messages:
+        messages = state.test_messages + [HumanMessage(content="Continue — output the full test file now.")]
+
+    msg: AIMessage = llm.invoke(messages)
+
+    update = {
+        "current_test_message": msg,
+        "test_messages": [msg],  # add_messages faz append automatico
+    }
+
+    if not msg.tool_calls:
+        content = _strip_fences(msg.content or "")
+        if not content.strip():
+            content = state.tests or ""
+        update["tests"] = content
+        update["errors"] = None
+        update["test_messages"] = []  # reset histórico após escrever o ficheiro
+
+    return update

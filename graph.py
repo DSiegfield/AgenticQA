@@ -11,7 +11,7 @@ from FE_state import init_state
 from llm import LLMChats
 from state import QAState
 from nodes import *
-from nodes.routers import route_refactor_execute, route_error_analyst, route_after_arbitrator, route_after_test_judge
+from nodes.routers import route_refactor_execute, route_error_analyst, route_after_arbitrator, route_after_test_judge, route_test_writer
 from utils.runs import save_run
 from utils.workspace import apply_patch, read_file, search_code, create_workspace
 
@@ -27,11 +27,19 @@ refactor_tools_node = ToolNode(
     tools=[apply_patch, read_file],
     messages_key="refactor_messages",
 )
+
+test_tools_node = ToolNode(
+    tools=[read_file],
+    messages_key="test_messages",
+)
+
 error_analyst_node  = ToolNode([search_code, read_file])
+
 
 # Code Context
 builder.add_node("prepare_workspace",     prepare_workspace)
-builder.add_node("build_focused_context", build_focused_context)
+builder.add_node("build_test_context", build_focused_context)
+builder.add_node("build_error_context", build_focused_context)
 builder.add_node("capture_snapshot",      capture_snapshot)
 builder.add_node("track_diff",            track_diff)
 builder.add_node("finish_iteration",      finish_iteration)
@@ -44,15 +52,19 @@ builder.add_node("code_analyst",     code_analyst)
 builder.add_node("test_writer",      test_writer)
 builder.add_node("test_executor",    test_executor)
 builder.add_node("test_judge",       test_judge)
+builder.add_node("lessons_summarizer", lessons_summarizer)
 builder.add_node("refactor_plan",    refactor_plan)
 builder.add_node("refactor_execute", refactor_execute)
 builder.add_node("arbitrator",       arbitrator)
 builder.add_node("chronicler",       chronicler)
 builder.add_node("error_analyst",    error_analyst)
+builder.add_node("test_files_analyst", test_files_analyst)
+
 
 # Tools
 builder.add_node("refactor_tools",      refactor_tools_node)
 builder.add_node("error_analyst_tools", error_analyst_node)
+builder.add_node("test_tools",          test_tools_node)
 
 # Entry
 builder.set_entry_point("prepare_workspace")
@@ -62,18 +74,34 @@ builder.add_edge("capture_snapshot",  "code_analyst")
 builder.add_edge("code_analyst",      "edge_case")
 builder.add_edge("edge_case",         "security_probe")
 builder.add_edge("security_probe",    "chaos")
-builder.add_edge("chaos",             "test_writer")
-builder.add_edge("test_writer", "test_executor")
-builder.add_edge("test_executor", "test_judge")
+builder.add_edge("chaos",             "test_files_analyst")
+builder.add_edge("test_files_analyst","build_test_context")
+builder.add_edge("build_test_context", "test_writer")
+
+# builder.add_conditional_edges(
+#     "test_writer",
+#     route_test_writer,
+#     {
+#         "test_tools":  "test_tools",
+#         "test_executor":  "test_executor",
+#     },
+# )
+
+#builder.add_edge("test_tools",        "test_writer")
+builder.add_edge("test_writer",        "test_executor")
+builder.add_edge("test_executor",     "test_judge")
 
 builder.add_conditional_edges(
     "test_judge",
     route_after_test_judge,
     {
-        "test_writer": "test_writer",
-        "arbitrator": "arbitrator",
+        "lessons_summarizer": "lessons_summarizer",
+        "test_writer":        "test_writer",
+        "arbitrator":         "arbitrator",
     },
 )
+
+builder.add_edge("lessons_summarizer", "test_writer")
 
 builder.add_conditional_edges(
     "arbitrator",
@@ -90,11 +118,11 @@ builder.add_conditional_edges(
     route_error_analyst,
     {
         "error_analyst_tools":  "error_analyst_tools",
-        "build_focused_context": "build_focused_context",
+        "build_focused_context": "build_error_context",
     },
 )
 builder.add_edge("error_analyst_tools",   "error_analyst")
-builder.add_edge("build_focused_context", "refactor_plan")
+builder.add_edge("build_error_context", "refactor_plan")
 builder.add_edge("refactor_plan",         "refactor_execute")
 
 # refactor_execute ← custom router replaces tools_condition
@@ -140,7 +168,7 @@ def start_graph():
 
     with open("state.json", "w", encoding="utf-8") as f:
         f.write(state.model_dump_json(indent=4))
-        
+
     run_config = RunnableConfig(
         configurable={"thread_id": str(uuid.uuid4())}
     )
@@ -148,7 +176,7 @@ def start_graph():
     with SqliteSaver.from_conn_string("data/checkpoints.db") as memory:
         graph = builder.compile(checkpointer=memory)
         result = graph.invoke(state, config=run_config, print_mode="updates")
-        
+
     save_run(state=state)
 
     return result.get("report"), result.get("history", [])

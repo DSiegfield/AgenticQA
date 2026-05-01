@@ -11,10 +11,13 @@ from models.models import Agents, SandboxResult, HistoryRecord, IterationMidHist
 from models.responses import ChroniclerReport, RefactorPlan
 from langgraph.graph.message import add_messages
 
+from models.test_learning import Lesson, load_lessons
+
+
 def merge_agents(old: Agents, new: dict) -> Agents:
     merged = old.model_dump()
     merged.update(new)
-    return Agents.model_validate(merged) 
+    return Agents.model_validate(merged)
 
 
 class QAState(BaseModel):
@@ -41,10 +44,13 @@ class QAState(BaseModel):
     agents: Annotated[Agents, merge_agents] = Field(default_factory=Agents, exclude=True)
 
     # tests
+    test_lessons: list[Lesson] = Field(default_factory=lambda: load_lessons().lessons, exclude=True)
     test_attempts: int = Field(default=0, exclude=True)
     tests: Optional[str] = Field(default=None, exclude=True)
     test_results: Optional[str] = Field(default=None, exclude=True)
     errors: Optional[str] = Field(default=None, exclude=True)
+    # current_test_message: Optional[AIMessage] = Field(default=None, exclude=True)
+    # test_messages: Annotated[list[BaseMessage], add_messages] = Field(default_factory=list, exclude=True)
 
     # iterations
     iteration: int = Field(default=0, exclude=True)

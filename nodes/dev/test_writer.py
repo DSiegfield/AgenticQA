@@ -24,6 +24,16 @@ ENVIRONMENT CONSTRAINTS:
 PROJECT CODE:
 {code}
 
+
+Signals:
+- Code Analysis: {code_analyst}
+- Edge Cases: {edge_cases}
+- Security: {security}
+- Chaos: {chaos_inputs}
+
+Previous lessons you learned:
+{lessons}
+
 RULES:
 
 - Prefer pytest style
@@ -106,6 +116,9 @@ CRITICAL:
 Previous test file:
 {tests}
 
+Previous lessons you learned:
+{lessons}
+
 Fix instructions:
 {diagnosis}
 
@@ -128,14 +141,16 @@ def test_writer(state: QAState) -> dict:
             #code=state.format_context,
             diagnosis=state.errors,
             tests=state.tests,
+            lessons=state.test_lessons,
         )
     else:
         prompt = TEST_WRITER_PROMPT.format(
             code=state.format_context,
-            analysis=state.agents.code_analysis.current_output,
+            code_analyst=state.agents.code_analysis.current_output,
             edge_cases=state.agents.edge_cases.current_output,
-            vulnerabilities=state.agents.security_probe.current_output,
+            security=state.agents.security_probe.current_output,
             chaos_inputs=state.agents.chaos.current_output,
+            lessons=state.test_lessons
         )
 
     raw = state.llm_chats.dev_llm.invoke(prompt).content

@@ -259,6 +259,7 @@ def snapshot_workspace(path: Path) -> Dict[str, str]:
 def compute_diff(old: Dict[str, str], new: Dict[str, str]) -> Dict[str, str]:
     diff_result = {}
     for file in set(old.keys()) | set(new.keys()):
+        if file in EXCLUDED_FILES: continue
         old_content = old.get(file, "")
         new_content = new.get(file, "")
         if old_content != new_content:
