@@ -32,6 +32,7 @@ RULES:
 - Keep tests deterministic
 - Avoid external network calls
 - Mock when necessary
+- Try to Keep the file under 1000 lines of code
 
 STRICTLY FORBIDDEN:
 
@@ -89,6 +90,7 @@ RULES:
 - Keep tests deterministic
 - Avoid external network calls
 - Mock when necessary
+- Try to Keep the file under 1000 lines of code
 
 STRICTLY FORBIDDEN:
 
@@ -100,9 +102,6 @@ CRITICAL:
 - You MUST write complete, runnable test files
 - NEVER truncate or summarize — output the full file
 - End the file with a newline after the last test function
-
-Code Context:
-{code}
 
 Previous test file:
 {tests}
@@ -126,7 +125,7 @@ def _strip_fences(text: str) -> str:
 def test_writer(state: QAState) -> dict:
     if state.errors and state.tests:
         prompt = FIX_PROMPT.format(
-            code=state.format_context,
+            #code=state.format_context,
             diagnosis=state.errors,
             tests=state.tests,
         )

@@ -92,7 +92,7 @@ for agent_name, agent in state.agents.items():
                 )
             else:
                 agent.max_tokens = st.number_input(
-                    "Max Tokens", min_value=512, max_value=65536,
+                    "Max Tokens", min_value=512, max_value=384000,
                     value=int(agent.max_tokens), step=512,
                     key=f"{agent_name}_max_tokens"
                 )

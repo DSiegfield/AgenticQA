@@ -1,10 +1,10 @@
 import streamlit as st
-from models.models import HistoryRecord
+from models.models import HistoryRecord, IterationMidHistory
 
 st.set_page_config(page_title="Iteration History", layout="wide")
 st.title("🕐 Iteration History")
 
-history: list[HistoryRecord] = st.session_state.get("last_history", [])
+history: list[HistoryRecord| IterationMidHistory] = st.session_state.get("last_history", [])
 
 if not history:
     st.info("Nenhuma história disponível. Corre o agente primeiro.")

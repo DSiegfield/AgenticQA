@@ -1,5 +1,4 @@
-
-
+from copy import deepcopy
 from typing import List
 
 from models.responses import ChroniclerReport
@@ -49,8 +48,16 @@ def chronicler(state: QAState):
     #     if not history or history[-1].iteration != state.current_mid_history.iteration:
     state.history.append(state.current_mid_history)
 
+    relevant_history = deepcopy(state.history)
+
+    for history in relevant_history:
+        history.sandbox_result.stdout = ""
+        history.sandbox_result.stderr = ""
+        history.sandbox_result.failures_summary = None
+
+
     prompt = CHRONICLER_PROMPT.format(
-        history=state.history,
+        history=relevant_history,
     )
 
     structured_llm = state.llm_chats.judge_llm.with_structured_output(ChroniclerReport)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import difflib
 import shutil
+import uuid
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -33,10 +34,13 @@ PREVIEW_LINES = 80
 # Workspace Creation
 # ─────────────────────────────────────────────
 
-def create_workspace(source_path: Path, workspaces_root: Path, prefix: str = "ws") -> Path:
-    import uuid
-
-    source_path     = Path(source_path).resolve()
+def create_workspace(
+    source_path: Path,
+    workspaces_root: Path,
+    prefix: str = "ws",
+    overwrite: bool = True,
+) -> Path:
+    source_path = Path(source_path).resolve()
     workspaces_root = Path(workspaces_root).resolve()
 
     if not source_path.exists():
@@ -48,15 +52,26 @@ def create_workspace(source_path: Path, workspaces_root: Path, prefix: str = "ws
         p for p in workspaces_root.iterdir()
         if p.is_dir() and p.name.startswith(f"{prefix}_")
     )
+
     if existing:
         latest = existing[-1]
+
+        if overwrite:
+            shutil.rmtree(latest)
+            latest.mkdir()
+            _copy_filtered(source_path, latest)
+            return latest
+
         if any(latest.iterdir()):
             return latest
 
+    # 🆕 cria novo workspace
     workspace_name = f"{prefix}_{uuid.uuid4().hex[:8]}"
     workspace_path = workspaces_root / workspace_name
     workspace_path.mkdir()
+
     _copy_filtered(source_path, workspace_path)
+
     return workspace_path
 
 
@@ -191,7 +206,7 @@ def search_code(workspace_path: str, query: str) -> str:
     root    = Path(workspace_path)
     results = []
     for file in root.rglob("*"):
-        if file.is_file():
+        if file.is_file() and file not in EXCLUDED_FILES:
             try:
                 content = file.read_text()
                 if query.lower() in content.lower():

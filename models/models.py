@@ -7,8 +7,8 @@ from models.responses import RefactorPlan
 
 # Graph
 class SandboxResult(BaseModel):
-    stdout: str
-    stderr: str
+    stdout: Optional[str] = None
+    stderr: Optional[str] = None
     return_code: int
     tests_passed: int
     tests_failed: int
@@ -68,6 +68,7 @@ class IterationMidHistory(BaseModel):
         description="Iteration index. Starts at 0 and increments by 1 each cycle."
     )
 
+    # TODO Reduce information here
     sandbox_result: SandboxResult = Field(
         ...,
         description="Pytest execution result. Use this to understand failures, errors, and test outcomes."
@@ -117,6 +118,7 @@ class HistoryRecord(IterationMidHistory):
         description="Planned fixes. Contains root cause, files to change, and intended solution."
     )
 
+    # TODO Reduce information here
     diff: Dict[str, str] = Field(
         ...,
         description="Actual code changes. Key = file path, Value = unified diff. Use this to understand what changed."
