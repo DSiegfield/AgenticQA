@@ -1,4 +1,4 @@
-
+import tests
 from state import QAState
 from pydantic import BaseModel, Field
 from typing import List
@@ -27,6 +27,9 @@ Project Structure:
 Error Logs/Traceback:
 {errors}
 
+Tess File:
+{tests}
+
 Your Task:
 Identify the files that need to be modified to fix these errors. 
 Output ONLY a comma-separated list of relative file paths (e.g., 'src/auth.py, models/user.py'). 
@@ -37,7 +40,8 @@ def error_analyst(state: QAState):
     # 1. Prepara o contexto (Tree + Erros + Memória)
     prompt = ERROR_ANALYSIS_PROMPT.format(
         tree=state.project_tree,
-        errors=state.current_sandbox_result.tests_failed,
+        errors=state.current_sandbox_result.failures_summary,
+        tests=state.tests
     )
 
     structured_llm = state.llm_chats.dev_llm.with_structured_output(ErrorAnalysisResponse)

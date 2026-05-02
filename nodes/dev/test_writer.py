@@ -24,7 +24,6 @@ ENVIRONMENT CONSTRAINTS:
 PROJECT CODE:
 {code}
 
-
 Signals:
 - Code Analysis: {code_analyst}
 - Edge Cases: {edge_cases}
@@ -42,7 +41,7 @@ RULES:
 - Keep tests deterministic
 - Avoid external network calls
 - Mock when necessary
-- Try to Keep the file under 1000 lines of code
+- Keep it simple, under 750 lines of code
 
 STRICTLY FORBIDDEN:
 
@@ -58,13 +57,9 @@ Forbidden patterns (NEVER use these):
 - async def fixture — forbidden, all fixtures must be synchronous
 - app.dependency_overrides.get("...") — uses function references as keys, not strings
 
-CRITICAL:
-- You MUST write complete, runnable test files
-- NEVER truncate or summarize — output the full file
-- End the file with a newline after the last test function
+CRITICAL: Output a complete, runnable test file. No truncation. No markdown fences.
 
 OUTPUT:
-
 - Only test code
 - No explanations
 """
@@ -100,7 +95,7 @@ RULES:
 - Keep tests deterministic
 - Avoid external network calls
 - Mock when necessary
-- Try to Keep the file under 1000 lines of code
+- Keep it simple, under 750 lines of code
 
 STRICTLY FORBIDDEN:
 
@@ -108,10 +103,6 @@ STRICTLY FORBIDDEN:
 - Using unittest framework
 - Using random non-deterministic behavior
 
-CRITICAL:
-- You MUST write complete, runnable test files
-- NEVER truncate or summarize — output the full file
-- End the file with a newline after the last test function
 
 Previous test file:
 {tests}
@@ -122,7 +113,11 @@ Previous lessons you learned:
 Fix instructions:
 {diagnosis}
 
-Return ONLY the corrected Python code. No markdown. No explanations.
+CRITICAL: Output a complete, runnable test file. No truncation. No markdown fences.
+
+OUTPUT:
+- Only test code
+- No explanations
 """
 
 
@@ -153,5 +148,6 @@ def test_writer(state: QAState) -> dict:
             lessons=state.test_lessons
         )
 
-    raw = state.llm_chats.dev_llm.invoke(prompt).content
+    raw = state.llm_chats.refactor_llm.invoke(prompt).content
+    #return {"tests": raw, "errors": None}33
     return {"tests": _strip_fences(raw), "errors": None}

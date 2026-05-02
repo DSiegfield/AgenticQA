@@ -31,7 +31,10 @@ def build_focused_context(state: QAState):
         focus_files=state.target_files,
         preview_only=True,
     )
-    return {"code": context}
+    return {
+        "code": context,
+        "project_tree": context.tree
+    }
 
 
 def capture_snapshot(state: QAState):

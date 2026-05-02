@@ -1,420 +1,233 @@
-# 🧪 Autonomous Adversarial QA System
-
-## Overview
-
-This project implements an **autonomous, multi-agent QA system** designed to analyze, test, and iteratively improve real-world codebases.
-
-Unlike traditional CI pipelines, this system:
-
-- **Generates adversarial tests**
-- **Executes them in isolated environments**
-- **Identifies root causes of failures**
-- **Applies targeted refactors**
-- **Tracks evolution across iterations**
-
-The system operates as a **closed feedback loop**, continuously improving code robustness.
-
+ Autonomous Adversarial QA System
+ 
+An autonomous multi-agent system that analyses, tests, and iteratively improves real-world codebases — without human intervention.
+ 
+Unlike traditional CI pipelines, this system generates adversarial tests, executes them in isolated containers, identifies root causes of failures, applies targeted refactors, and tracks the evolution across iterations. It operates as a closed feedback loop, continuously raising code robustness.
+ 
 ---
-
-## 🧠 Core Concept
-
-```text
+ 
+## Getting Started
+ 
+**With the Streamlit frontend:**
+```shell
+streamlit run AgenticQA.py
+```
+ 
+**With LangGraph dev server:**
+```shell
+langgraph dev
+```
+ 
+---
+ 
+## Core Concept
+ 
+```
 Codebase → Analysis → Test Generation → Execution → Failure Detection → Refactor → Repeat
 ```
-
-This loop is orchestrated via a **graph-based agent system**, where each node has a specialized responsibility.
-
+ 
+Each iteration produces a structured record of what changed, what broke, and what improved. The system stops when the robustness score exceeds the configured threshold or the iteration limit is reached.
+ 
 ---
-
-## 🏗️ Architecture
-
-### High-Level Flow
-
-```text
+ 
+## Architecture
+ 
+```
 prepare_workspace
     ↓
 capture_snapshot
     ↓
-QA Agents:
-    code_analyst → edge_case → security_probe → chaos
+code_analyst → edge_case → security_probe → chaos
     ↓
-test_writer
+build_test_context
     ↓
-sandbox (pytest in container)
+test_writer (one file per target)
+    ↓
+test_executor
+    ↓
+test_judge ──── needs rewrite? ──→ lessons_summarizer → test_writer
     ↓
 arbitrator
     ↓
-┌───────────────┬────────────────┐
-│ needs fixing  │ success        │
-↓               ↓
-error_analyst   chronicler (END)
-↓
-build_focused_context
-↓
-refactor_plan
-↓
-refactor_execute (tool-based)
-↓
-track_diff
-↓
-finish_iteration
-↓
-(loop)
+    ├── success  → chronicler → END
+    └── retry    → error_analyst
+                        ↓
+                  build_focused_context
+                        ↓
+                  refactor_plan → refactor_execute
+                        ↓
+                  track_diff → finish_iteration → (loop)
 ```
-
+ 
 ---
-
-## 🤖 Agents
-
-### 1. Code Analyst
-
-Focus: **logic and correctness**
-
-- Detects logical flaws
-- Identifies incorrect assumptions
-- Flags unsafe patterns
-
+ 
+## Agents
+ 
+### Code Analyst
+Reads the codebase and identifies logical flaws, incorrect assumptions, and unsafe patterns. Output feeds into the test writer and refactor planner.
+ 
+### Edge Case Agent
+Enumerates input boundary conditions: missing validations, extreme values, empty and null scenarios.
+ 
+### Security Probe
+Searches for injection vectors, auth bypasses, IDOR vulnerabilities, and unsafe data handling.
+ 
+### Chaos Agent
+Targets concurrency issues, race conditions, and unexpected state transitions under stress.
+ 
+### Test Context Builder
+Uses the outputs of the four agents above and the project tree to select the 5 highest-risk source files to focus test generation on. Prioritises files flagged by multiple agents.
+ 
+### Test Writer
+Generates a complete pytest file for each target file individually. Reads the source file directly — never receives the full codebase. On failure, receives a targeted fix diagnosis and rewrites only the broken file.
+ 
+### Test Judge
+Classifies pytest failures as either test implementation errors (broken test) or genuine code failures. When it detects a broken test, it extracts a structured lesson and persists it to disk for future runs.
+ 
+### Lessons Summarizer
+Triggered when the lessons log exceeds a configurable threshold. Merges duplicate patterns, sums frequencies, and compresses the log without dropping distinct lessons.
+ 
+### Arbitrator
+Scores the test results from 0 to 100, decides whether the codebase has improved enough to stop, and routes to either the chronicler or the error analyst.
+ 
+### Error Analyst
+Parses tracebacks, maps failures to source files, and produces a focused file list for the refactor planner.
+ 
+### Refactor Planner
+Produces a structured, code-free plan (Pydantic model) listing which files to change and why. Max 5 files per plan.
+ 
+### Refactor Executor
+Reads only the files listed in the plan, then applies full-file patches via `apply_patch`. Does not use `read_file` speculatively.
+ 
+### Chronicler
+Produces the final structured QA report: iteration history, robustness evolution, vulnerabilities found, and patches applied.
+ 
 ---
-
-### 2. Edge Case Agent
-
-Focus: **input boundaries**
-
-- Missing validations
-- Extreme values
-- Empty/null scenarios
-
+ 
+## Learning System
+ 
+The system maintains a persistent knowledge base of test-writing mistakes at `data/lessons/`.
+ 
+**Storage:** two files kept in sync — `lessons.json` (source of truth, always parsed) and `lessons.md` (human-readable, only used as LLM input, never parsed).
+ 
+**Flow:**
+ 
+```
+test_judge detects broken test
+    → calls LLM with structured output → ExtractedLesson { pattern, mistake, fix }
+    → loads lessons.json → adds or increments frequency if same pattern
+    → saves lessons.json + lessons.md
+ 
+router checks len(lessons) >= SUMMARIZE_AFTER (default: 10)
+    → yes → lessons_summarizer
+              → calls LLM with structured output → SummarizedLog
+              → merges duplicates, sums frequencies
+              → saves compressed log
+    → no  → test_writer
+ 
+test_writer loads lessons.md on every call
+    → injects as "LESSONS FROM PAST RUNS" block into prompt
+    → applies to both fresh generation and fix mode
+```
+ 
+Lessons accumulate **across runs**. A mistake made on run 1 is visible on run 10. The LLM never parses markdown — structured output is used at every write step.
+ 
+Example lesson entry:
+```
+## [003] dependency_overrides string key
+- Date: 2025-01-15  Seen: 4x
+- Mistake: Passed a string to app.dependency_overrides instead of a function reference
+- Fix: Use the actual function object as key: app.dependency_overrides[get_db] = override
+```
+ 
 ---
-
-### 3. Security Probe
-
-Focus: **vulnerabilities**
-
-- Injection vectors
-- Auth bypasses
-- Unsafe data handling
-
+ 
+## Test Generation
+ 
+Tests are generated one source file at a time, avoiding token limit issues:
+ 
+```
+target_files = [auth.py, orders.py, services.py]
+ 
+test_writer call 1 → reads auth.py     → writes test_auth.py     (≤ 300 lines)
+test_writer call 2 → reads orders.py   → writes test_orders.py   (≤ 300 lines)
+test_writer call 3 → reads services.py → writes test_services.py (≤ 300 lines)
+    ↓
+combined into single pytest file → test_executor
+```
+ 
+The test writer never receives the full codebase — only the source file it is currently testing plus the agent signals and lessons.
+ 
 ---
-
-### 4. Chaos Agent
-
-Focus: **system stress**
-
-- Concurrency issues
-- Race conditions
-- Unexpected state transitions
-
+ 
+## Sandbox Execution
+ 
+Tests run in isolated containers with no network access, a read-only filesystem (except the workspace bind mount), CPU and memory limits, and a configurable timeout.
+ 
+### Supported runtimes
+- Python (auto-detects `requirements.txt` / `pyproject.toml`)
+- Node (planned)
+### Pre-installed test tooling
+```
+pytest, pytest-asyncio, pytest-mock, pytest-cov
+httpx, requests, freezegun, hypothesis
+```
+ 
+Images are built once and cached by hash. The image is rebuilt automatically when dependency files change.
+ 
 ---
-
-### 5. Test Writer
-
-Focus: **adversarial test generation**
-
-Constraints:
-
-- Uses only allowed libraries (pytest, httpx, etc.)
-- Must produce valid Python code
-- Targets weaknesses identified by previous agents
-
----
-
-### 6. Arbitrator
-
-Focus: **quality scoring**
-
-- Evaluates test results
-- Assigns robustness score (0–100)
-- Decides whether to continue iteration
-
----
-
-### 7. Error Analyst
-
-Focus: **root cause localization**
-
-- Parses traceback
-- Maps failures to files
-- Outputs focused file list
-
----
-
-### 8. Refactor Planner
-
-Focus: **decision-making (no code)**
-
-- Identifies root cause
-- Defines minimal changes
-- Produces structured plan (Pydantic)
-
----
-
-### 9. Refactor Executor
-
-Focus: **code modification**
-
-- Uses tools:
-  - `read_file`
-  - `apply_patch`
-
-- Applies full-file patches
-- Must follow plan strictly
-
----
-
-### 10. Chronicler
-
-Focus: **final audit report**
-
-- Tracks iteration evolution
-- Documents vulnerabilities
-- Produces structured QA report
-
----
-
-## 🔁 Iteration Model
-
+ 
+## Iteration Model
+ 
 Each iteration produces a structured record:
-
+ 
 ```python
 class HistoryRecord(BaseModel):
     iteration: int
     sandbox_result: SandboxResult
     diff: dict[str, str]
     robustness_score: int
-
     code_analyst: str
     edge_case: str
     security: str
     chaos: str
 ```
-
+ 
+Diffs are computed between the snapshot taken at the start of the iteration and the state after refactoring, giving a precise view of what the system changed and why.
+ 
 ---
-
-## 🐳 Sandbox Execution
-
-Tests are executed in **isolated containers**:
-
-### Features
-
-- No network access
-- Read-only filesystem
-- CPU/memory limits
-- Timeout protection
-
-### Execution Flow
-
-```text
-workspace (bind mount)
-    ↓
-container
-    ↓
-pytest execution
-    ↓
-result parsing
-```
-
+ 
+## LLM Design Principles
+ 
+- Planning and execution are separated — the refactor planner produces no code
+- Structured outputs (Pydantic + `with_structured_output`) are used wherever the result needs to be parsed
+- Tool use is intentionally limited — agents only receive the tools they need
+- Lessons are injected as context, not as few-shot examples, to avoid prompt bloat
 ---
-
-## 📦 Dynamic Image Builder
-
-Automatically builds container images based on project type.
-
-### Supported
-
-- Python (requirements.txt, pyproject.toml)
-- Node (planned)
-
-### Features
-
-- Dependency detection
-- Runtime version detection
-- Hash-based caching
-- Pre-installed test tooling
-
-### Python Test Tooling
-
-```text
-pytest
-pytest-asyncio
-pytest-mock
-pytest-cov
-httpx
-requests
-freezegun
-hypothesis
-```
-
+ 
+## Known Challenges
+ 
+**Test instability.** The model sometimes produces invalid imports or wrong fixture patterns. Mitigated by the judge/lessons loop and strict prompt constraints.
+ 
+**Refactor scope creep.** The executor can modify files outside the plan. Mitigated by injecting only the planned files' contents and removing `read_file` from the executor's toolset.
+ 
+**Token limits.** Large codebases previously caused truncated test files. Mitigated by generating one file per target source file.
+ 
+**Dependency drift.** Refactors may introduce new imports. Mitigated by hash-based image invalidation and rebuild on dependency file changes.
+ 
 ---
-
-## 🧠 LLM Design
-
-### Key Principles
-
-- **Separation of planning and execution**
-- **Structured outputs (Pydantic)**
-- **Tool-based actions (no raw code output)**
-- **Minimal, targeted changes**
-
----
-
-## 🔒 Safety & Robustness
-
-### 1. Syntax Guard (Critical)
-
-Before running tests:
-
-```text
-test_writer → syntax_check → sandbox
-```
-
-Validation layers:
-
-- `ast.parse`
-- `compile()`
-
-Prevents execution crashes due to syntax errors.
-
----
-
-### 2. Controlled Environment
-
-- Strict dependency control
-- Known toolset for test generation
-- Deterministic execution
-
----
-
-### 3. Retry Logic
-
-- Test generation retries (bounded)
-- Refactor retries via plan-execute loop
-
----
-
-## 📊 Diff Tracking
-
-Each iteration captures:
-
-```text
-before snapshot vs after snapshot
-```
-
-Used for:
-
-- Debugging agent behavior
-- Chronicler reporting
-- Regression detection
-
----
-
-## 🧩 Graph Orchestration
-
-Built using:
-
-- LangGraph
-- ToolNode for tool execution
-- Conditional edges for routing
-- Persistent state via SQLite
-
----
-
-## 🚨 Known Challenges
-
-### 1. Small LLM Limitations
-
-- Syntax errors
-- Incomplete reasoning
-- Instruction drift
-
-Mitigation:
-
-- Structured prompts
-- Syntax validation
-- Smaller task scopes
-
----
-
-### 2. Test Instability
-
-- Invalid imports
-- Wrong assumptions
-
-Mitigation:
-
-- Explicit tool constraints
-- Pre-installed test libraries
-
----
-
-### 3. Dependency Drift
-
-Refactors may introduce new dependencies.
-
-Mitigation:
-
-- Rebuild image when dependency files change
-- Hash-based invalidation
-
----
-
-## 🚀 Future Improvements
-
-- Dependency auto-detection from errors
+ 
+## Roadmap
+ 
+- Dependency auto-detection from error tracebacks
+- Parallel execution of the four analysis agents
+- Multi-language support (Node, Go)
+- Smarter test minimisation — remove tests that always pass
 - MCP-based debugging integration
-- Multi-language support
-- Smarter test minimization
-- Parallel execution of agents
-- Heuristic-based agent routing
-
+- Streaming frontend
+- RAG over project documentation
 ---
-
-## 💡 Vision
-
-This system aims to become:
-
-> **A fully autonomous QA engineer capable of stress-testing and improving any codebase without human intervention.**
-
----
-
-## 🧠 TL;DR
-
-- Multi-agent QA system
-- Iterative improvement loop
-- Containerized test execution
-- Structured LLM orchestration
-- Autonomous debugging and refactoring
-
----
-
-## 📌 Status
-
-> Experimental / Research-grade system
-> Not production-ready (yet)
-
----
-
-## 👨‍💻 Author Notes
-
-This project explores the limits of:
-
-- LLM-driven software engineering
-- Autonomous debugging systems
-- Adversarial QA pipelines
-
----
-
-# Starting the Project
-
-## Getting Started
-
-With FrontEnd
-
-```shell
-streamlit run AgenticQA.py
-```
-
-With Lang
-
-```shell
-langgraph dev
-```
+ 
+## Status
+ 
+Experimental / research-grade. Not production-ready yet.

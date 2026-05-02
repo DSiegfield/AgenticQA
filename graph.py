@@ -38,27 +38,27 @@ error_analyst_node  = ToolNode([search_code, read_file])
 
 # Code Context
 builder.add_node("prepare_workspace",     prepare_workspace)
-builder.add_node("build_test_context", build_focused_context)
-builder.add_node("build_error_context", build_focused_context)
+builder.add_node("build_test_context",    build_focused_context)
+builder.add_node("build_error_context",   build_focused_context)
 builder.add_node("capture_snapshot",      capture_snapshot)
 builder.add_node("track_diff",            track_diff)
 builder.add_node("finish_iteration",      finish_iteration)
 
 # Agents
-builder.add_node("security_probe",   security_probe)
-builder.add_node("chaos",            chaos)
-builder.add_node("edge_case",        edge_case)
-builder.add_node("code_analyst",     code_analyst)
-builder.add_node("test_writer",      test_writer)
-builder.add_node("test_executor",    test_executor)
-builder.add_node("test_judge",       test_judge)
-builder.add_node("lessons_summarizer", lessons_summarizer)
-builder.add_node("refactor_plan",    refactor_plan)
-builder.add_node("refactor_execute", refactor_execute)
-builder.add_node("arbitrator",       arbitrator)
-builder.add_node("chronicler",       chronicler)
-builder.add_node("error_analyst",    error_analyst)
-builder.add_node("test_files_analyst", test_files_analyst)
+builder.add_node("security_probe",      security_probe)
+builder.add_node("chaos",               chaos)
+builder.add_node("edge_case",           edge_case)
+builder.add_node("code_analyst",        code_analyst)
+builder.add_node("test_writer",         test_writer)
+builder.add_node("test_executor",       test_executor)
+builder.add_node("test_judge",          test_judge)
+builder.add_node("lessons_summarizer",  lessons_summarizer)
+builder.add_node("refactor_plan",       refactor_plan)
+builder.add_node("refactor_execute",    refactor_execute)
+builder.add_node("arbitrator",          arbitrator)
+builder.add_node("chronicler",          chronicler)
+builder.add_node("error_analyst",       error_analyst)
+builder.add_node("test_files_analyst",  test_files_analyst)
 
 
 # Tools
@@ -172,6 +172,8 @@ def start_graph():
     run_config = RunnableConfig(
         configurable={"thread_id": str(uuid.uuid4())}
     )
+
+    exit()
 
     with SqliteSaver.from_conn_string("data/checkpoints.db") as memory:
         graph = builder.compile(checkpointer=memory)

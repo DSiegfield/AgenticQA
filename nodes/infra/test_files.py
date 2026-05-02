@@ -38,7 +38,7 @@ Chaos Inputs:
 Project tree:
 {project_tree}
 
-Select up to 5 source files that have the highest testing value.
+Select up to 3 source files that have the highest testing value.
 Prioritise files that:
 - Contain complex or branching business logic
 - Were flagged by multiple agents above

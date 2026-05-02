@@ -102,7 +102,7 @@ def _should_skip(path: Path) -> bool:
 # Codebase Inspection
 # ─────────────────────────────────────────────
 
-def build_tree(workspace_path: Path) -> str:
+def _build_tree(workspace_path: Path) -> str:
     lines = []
     for path in sorted(workspace_path.rglob("*")):
         rel    = path.relative_to(workspace_path)
@@ -111,6 +111,26 @@ def build_tree(workspace_path: Path) -> str:
             lines.append(f"{indent}📁 {path.name}/")
         else:
             lines.append(f"{indent}📄 {path.name}")
+    return "\n".join(lines)
+
+def _build_focused_tree(focus_files: List[str]) -> str:
+    """Build a minimal tree showing only the focused files, preserving folder structure."""
+    lines = []
+    seen_dirs: set[str] = set()
+
+    for rel_path in sorted(focus_files):
+        parts = Path(rel_path).parts
+        # Print each parent directory once
+        for depth in range(1, len(parts)):
+            dir_path = "/".join(parts[:depth])
+            if dir_path not in seen_dirs:
+                indent = "  " * (depth - 1)
+                lines.append(f"{indent}📁 {parts[depth - 1]}/")
+                seen_dirs.add(dir_path)
+        # Print the file
+        indent = "  " * (len(parts) - 1)
+        lines.append(f"{indent}📄 {parts[-1]}")
+
     return "\n".join(lines)
 
 
@@ -152,9 +172,8 @@ def read_codebase(
                 error=str(e),
             ))
 
-    tree = build_tree(_root) if not preview_only else ""
+    tree = _build_focused_tree(focus_files) if focus_files else _build_tree(_root)
     return CodebaseContext(files=file_contexts, tree=tree, focused=bool(focus_files))
-
 
 # ─────────────────────────────────────────────
 # Patch Application
@@ -182,37 +201,38 @@ def apply_patch(workspace_path: str, modified_files: Dict[str, str]) -> str:
 
 @tool
 def read_file(workspace_path: str, file_path: str) -> str:
-    """Reads a single file from the workspace."""
-
+    """Reads the full content of a single file from the workspace."""
     print("read_file CALLED")
     root   = Path(workspace_path)
     target = root / file_path
+
     if not target.exists():
         return f"Error: File '{file_path}' not found."
     if not target.is_file():
         return f"Error: '{file_path}' is not a file."
+    if _should_skip(target):
+        return f"Error: '{file_path}' is excluded from the workspace."
+
     try:
-        content = target.read_text(encoding="utf-8")
-        if len(content) > 12000:
-            content = content[:12000] + "\n# [TRUNCATED]"
-        return f"## FILE: {file_path}\n{content}"
+        return f"## FILE: {file_path}\n{target.read_text(encoding='utf-8')}"
     except Exception as e:
         return f"Error reading file '{file_path}': {str(e)}"
 
 
+
 @tool
 def search_code(workspace_path: str, query: str) -> str:
-    """Searches codebase for matches in the query."""
+    """Searches the codebase for files containing the query string. Returns matching file paths."""
     root    = Path(workspace_path)
     results = []
     for file in root.rglob("*"):
-        if file.is_file() and file not in EXCLUDED_FILES:
-            try:
-                content = file.read_text()
-                if query.lower() in content.lower():
-                    results.append(file.relative_to(root).as_posix())
-            except Exception:
-                pass
+        if not file.is_file() or _should_skip(file):
+            continue
+        try:
+            if query.lower() in file.read_text(encoding="utf-8").lower():
+                results.append(file.relative_to(root).as_posix())
+        except Exception:
+            pass
     return "\n".join(results[:20]) or "No matches found."
 
 
