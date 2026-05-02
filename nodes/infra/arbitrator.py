@@ -84,10 +84,10 @@ def arbitrator(state: QAState) -> dict:
         iteration=state.iteration,
         robustness_score=score,
         sandbox_result=state.current_sandbox_result,
-        code_analyst=state.agents.code_analysis.retrieve_memory_from_iteration(state.iteration),
-        edge_case=state.agents.edge_cases.retrieve_memory_from_iteration(state.iteration),
-        security=state.agents.security_probe.retrieve_memory_from_iteration(state.iteration),
-        chaos=state.agents.chaos.retrieve_memory_from_iteration(state.iteration),
+        code_analyst=state.agents.code_analysis.get_memory_from_iteration(state.iteration),
+        edge_case=state.agents.edge_cases.get_memory_from_iteration(state.iteration),
+        security=state.agents.security_probe.get_memory_from_iteration(state.iteration),
+        chaos=state.agents.chaos.get_memory_from_iteration(state.iteration),
     )
 
     return {

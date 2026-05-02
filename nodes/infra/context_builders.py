@@ -48,10 +48,10 @@ def track_diff(state: QAState):
 
 
 def finish_iteration(state: QAState):
-    _code_analyst = state.agents.code_analysis.retrieve_memory_from_iteration(state.iteration)
-    _edge_case    = state.agents.edge_cases.retrieve_memory_from_iteration(state.iteration)
-    _security     = state.agents.security_probe.retrieve_memory_from_iteration(state.iteration)
-    _chaos        = state.agents.chaos.retrieve_memory_from_iteration(state.iteration)
+    _code_analyst = state.agents.code_analysis.get_memory_from_iteration(state.iteration)
+    _edge_case    = state.agents.edge_cases.get_memory_from_iteration(state.iteration)
+    _security     = state.agents.security_probe.get_memory_from_iteration(state.iteration)
+    _chaos        = state.agents.chaos.get_memory_from_iteration(state.iteration)
 
     if not all([
         state.current_sandbox_result,

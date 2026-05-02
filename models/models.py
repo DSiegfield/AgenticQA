@@ -18,36 +18,28 @@ class SandboxResult(BaseModel):
 
 
 class AgentMemory(BaseModel):
-    interation: int
-    memory: str
-
-    def retrieve_memory(self):
-    #     return f"Memory #{self.interation} : {self.memory}"
-        return self.memory
+    iteration: int
+    memory: Dict  # 👈 guarda serializado
 
 
 class Agent(BaseModel):
-    current_output: Optional[str] = None
+    current_output: Optional[Dict] = None
     memory_outputs: list[AgentMemory] = Field(default_factory=list)
 
     def retrieve_memories(self) -> str:
-        if not len(self.memory_outputs): return "No memory outputs"
-        memories = ""
-        for memory in self.memory_outputs:
-            memories += f" | {memory.retrieve_memory()}"
-        return memories
+        if not self.memory_outputs:
+            return "No previous findings"
 
-    def retrieve_memory_from_iteration(self, iteration: int) -> str:
-
-        memory_item = next(
-            (m for m in self.memory_outputs if m.interation == iteration),
-            None
+        return "\n\n".join(
+            f"[Iteration {m.iteration}]\n{m.memory}"
+            for m in self.memory_outputs
         )
 
-        if memory_item: return memory_item.retrieve_memory()
-        return f"No memory found for iteration {iteration}"
-
-
+    def get_memory_from_iteration(self, iteration: int) -> Optional[Dict]:
+        return next(
+            (m.memory for m in self.memory_outputs if m.iteration == iteration),
+            None
+        )
 
 class Agents(BaseModel):
     code_analysis: Agent = Field(default_factory=Agent)
@@ -81,22 +73,22 @@ class IterationMidHistory(BaseModel):
         description="System quality score. 0 = broken, 100 = stable. Used to decide if iteration should continue."
     )
 
-    code_analyst: str = Field(
+    code_analyst: Dict = Field(
         ...,
         description="List of logic issues in the code. Focus on bugs, incorrect assumptions, and bad patterns."
     )
 
-    edge_case: str = Field(
+    edge_case: Dict = Field(
         ...,
         description="List of missing edge cases. Focus on boundary conditions and unusual inputs."
     )
 
-    security: str = Field(
+    security: Dict = Field(
         ...,
         description="List of security issues. Focus on vulnerabilities like injection, auth bypass, unsafe data handling."
     )
 
-    chaos: str = Field(
+    chaos: Dict = Field(
         ...,
         description="List of instability issues. Focus on concurrency, race conditions, and unpredictable behavior."
     )
