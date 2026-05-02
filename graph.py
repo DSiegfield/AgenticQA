@@ -173,7 +173,7 @@ def start_graph():
         configurable={"thread_id": str(uuid.uuid4())}
     )
 
-    exit()
+    #exit()
 
     with SqliteSaver.from_conn_string("data/checkpoints.db") as memory:
         graph = builder.compile(checkpointer=memory)
