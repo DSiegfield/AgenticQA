@@ -64,7 +64,7 @@ edges = [
     Edge(source="error_analyst_tools",   target="error_analyst",         **s),
     Edge(source="error_analyst",         target="build_focused_context", **s),
 
-    # Loop refactor
+    # Loop refactors
     Edge(source="build_focused_context", target="refactor_plan",         **s),
     Edge(source="refactor_plan",         target="refactor_execute",      **s),
     Edge(source="refactor_execute",      target="refactor_tools",        label="tools", **d),

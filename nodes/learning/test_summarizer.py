@@ -9,10 +9,11 @@ You are a senior QA engineer maintaining a knowledge base of past pytest failure
 Below are the current lessons. Some may be duplicates or closely related.
 
 Your job:
-- Merge lessons that describe the same root mistake into one, keeping the clearest fix
-- Keep ALL distinct lessons — do not drop anything that is genuinely different
-- Update frequency to the sum of merged entries
-- Return the full deduplicated list
+- Merge lessons that describe EXACTLY the same root mistake — same API misuse, same pattern
+- When merging, keep the most concrete and actionable fix, sum the frequencies
+- Keep ALL lessons that describe distinct mistakes, even if they are specific
+- Do NOT generalise or paraphrase lessons into vague rules — specificity is valuable
+- Do NOT drop lessons just because they seem rare or narrow
 
 Lessons:
 {lessons_markdown}

@@ -2,6 +2,7 @@
 from pydantic import BaseModel, Field
 from typing import Dict, Optional
 
+from models.arbitator import RefactorFeedback
 from models.responses import RefactorPlan
 
 
@@ -49,7 +50,7 @@ class Agents(BaseModel):
 
 class IterationMidHistory(BaseModel):
     """
-    QA iteration BEFORE any refactor is applied.
+    QA iteration BEFORE any refactors is applied.
 
     Contains only analysis + test execution results.
     """
@@ -66,9 +67,9 @@ class IterationMidHistory(BaseModel):
         description="Pytest execution result. Use this to understand failures, errors, and test outcomes."
     )
 
-    refactor_feedback: str = Field(
-        default="",
-        description="Concrete per-failure fix hints from the arbitrator.",
+    refactor_feedback: Optional[RefactorFeedback] = Field(
+        ...,
+        description="Structured per-failure fix hints from the arbitrator. Null if arbitrator failed.",
     )
 
     robustness_score: int = Field(
@@ -106,7 +107,7 @@ class HistoryRecord(IterationMidHistory):
     Includes:
     - analysis
     - test results
-    - refactor decision
+    - refactors decision
     - applied changes
     """
 

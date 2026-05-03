@@ -44,7 +44,7 @@ class IterationReport(BaseModel):
     planned_changes: List[str] = Field(description="Intended changes before execution")
     actual_changes: List[str] = Field(description="Actual changes observed in the diff")
     impact: str = Field(description="Effect of the changes: bug fixed, partial fix, regression, etc.")
-    refactor_happened: bool = Field(description="Whether a refactor was actually executed in this iteration")
+    refactor_happened: bool = Field(description="Whether a refactors was actually executed in this iteration")
 
     @field_validator("planned_changes", "actual_changes", mode="before")
     @classmethod
@@ -94,7 +94,7 @@ class RefactorEffectiveness(BaseModel):
     successful_fixes: List[str] = Field(description="Changes that resolved issues")
     ineffective_refactors: List[str] = Field(description="Changes that had no effect or were incomplete")
     over_engineering: List[str] = Field(description="Changes that were unnecessary or too complex")
-    summary: str = Field(description="Overall assessment of refactor quality")
+    summary: str = Field(description="Overall assessment of refactors quality")
 
 
 class FinalAssessment(BaseModel):
@@ -136,7 +136,7 @@ class ChroniclerReport(BaseModel):
     )
     refactor_effectiveness: Optional[RefactorEffectiveness] = Field(
         default=None,
-        description="Analysis of refactor quality — None if no refactors happened"
+        description="Analysis of refactors quality — None if no refactors happened"
     )
     systemic_weaknesses: List[str] = Field(
         description="Recurring patterns like missing validation, bad abstractions, poor error handling"

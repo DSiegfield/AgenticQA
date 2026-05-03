@@ -8,6 +8,7 @@ from utils.auto_image import (
     detect_project_type,
     build_project_image_stream
 )
+from utils.types import EngineType
 
 # ─────────────────────────────────────────────
 # INIT
@@ -23,7 +24,7 @@ st.title("🛠️ Container Control Center")
 # ─────────────────────────────────────────────
 
 @st.cache_data(show_spinner=False)
-def get_images(engine: Literal["Podman", "Docker"]):
+def get_images(engine: EngineType):
     try:
         cmd = [engine.lower(), "images", "--format", "{{.Repository}}:{{.Tag}}"]
         result = subprocess.run(cmd, capture_output=True, text=True, check=True)

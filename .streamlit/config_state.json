@@ -1,51 +1,61 @@
 {
   "sandbox": {
     "engine": "Podman",
-    "image": "arena-auto:22c3d68200bf",
+    "image": "localhost/arena-auto:22c3d68200bf",
     "timeout": 60,
     "source_code_path": "/home/dsantos/dev/marketapi_v2",
     "workspace_path": "/home/dsantos/dev/QAWorkspaces"
   },
-  "agents": {
+  "llm_configs": {
     "dev_llm": {
-      "model": "deepseek-chat",
+      "model": "deepseek-v4-pro",
       "type": "deepseek",
       "icon": "🖥️",
-      "temperature": 0.1,
+      "temperature": 0.2,
       "top_k": 40,
-      "top_p": 0.9,
+      "top_p": 1.0,
       "num_ctx": 8192,
       "max_tokens": 8192
     },
     "refactor_llm": {
-      "model": "deepseek-chat",
+      "model": "deepseek-v4-pro",
       "type": "deepseek",
       "icon": "🛠️",
       "temperature": 0.1,
       "top_k": 40,
-      "top_p": 0.9,
+      "top_p": 1.0,
       "num_ctx": 8192,
-      "max_tokens": 300000
+      "max_tokens": 384000
     },
     "hacker_llm": {
-      "model": "deepseek-chat",
+      "model": "deepseek-v4-pro",
       "type": "deepseek",
       "icon": "🧑‍💻",
-      "temperature": 0.1,
+      "temperature": 0.8,
       "top_k": 40,
-      "top_p": 0.9,
+      "top_p": 1.0,
       "num_ctx": 8192,
       "max_tokens": 8192
     },
     "judge_llm": {
-      "model": "deepseek-chat",
+      "model": "deepseek-v4-pro",
       "type": "deepseek",
       "icon": "🧑‍⚖️",
-      "temperature": 0.1,
+      "temperature": 0.0,
       "top_k": 40,
-      "top_p": 0.9,
+      "top_p": 1.0,
       "num_ctx": 8192,
       "max_tokens": 8192
+    },
+    "test_writer_llm": {
+      "model": "deepseek-v4-pro",
+      "type": "deepseek",
+      "icon": "🧪",
+      "temperature": 0.3,
+      "top_k": 40,
+      "top_p": 1.0,
+      "num_ctx": 8192,
+      "max_tokens": 384000
     }
   },
   "max_iterations": 2,

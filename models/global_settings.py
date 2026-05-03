@@ -1,11 +1,13 @@
 from pathlib import Path
-from typing import Optional, Literal, Dict, Self
+from typing import Optional, Literal, Dict
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, Field, SecretStr, model_validator
+from pydantic import BaseModel, Field
 import os
 from langchain_ollama import ChatOllama
 from langchain_deepseek import ChatDeepSeek
+
+from utils.types import EngineType
 
 load_dotenv()
 
@@ -21,11 +23,11 @@ class LLMConfig(BaseModel):
     model: str = DEFAULT_LLM
     type: Literal["ollama", "deepseek"] = DEFAULT_PROVIDER
     icon: Optional[str] = "🖥️"
-    temperature: float = Field(0.1, ge=0.0, le=2.0)
-    top_k: int = Field(40, ge=1, le=200)  # ollama only
-    top_p: float = Field(0.9, ge=0.0, le=1.0)
-    num_ctx: int = Field(8192, ge=512, le=32768)  # ollama only
-    max_tokens: int = Field(8192, ge=512, le=384000)  # deepseek only
+    temperature: Optional[float] = Field(0.1, ge=0.0, le=2.0)
+    top_k: Optional[int] = Field(40, ge=1, le=200)  # ollama only
+    top_p: Optional[float] = Field(1, ge=0.0, le=1.0)
+    num_ctx: Optional[int] = Field(8192, ge=512, le=32768)  # ollama only
+    max_tokens: Optional[int] = Field(8192, ge=512, le=384000)  # deepseek only
     # api_key: Optional[SecretStr] = Field(default=None)
     #
     # @model_validator(mode="after")
@@ -73,7 +75,7 @@ class LLMConfig(BaseModel):
 
 
 class SandboxConfig(BaseModel):
-    engine: Literal["Podman", "Docker"] = os.getenv("ENGINE", "Podman")
+    engine: EngineType = os.getenv("ENGINE", "Podman")
     image: str = os.getenv("SANDBOX_IMAGE", "arena-pytest")
     timeout: int = Field(int(os.getenv("SANDBOX_TIMEOUT", 60)), ge=1, le=3600)
     source_code_path: Path = Path(os.getenv("SOURCE_CODE_PATH", "/home/projeto"))
@@ -87,14 +89,14 @@ class GlobalSettings(BaseModel):
     llm_configs: Dict[str, LLMConfig] = Field(
         default_factory=lambda: {
             "dev_llm": LLMConfig(temperature=0.2),
-            "refactor_llm": LLMConfig(icon="🛠️", temperature=0.1),
+            "refactor_llm": LLMConfig(icon="🛠️", max_tokens=380000, temperature=0.1),
             "hacker_llm": LLMConfig(icon="🧑‍💻", temperature=0.8),
             "judge_llm": LLMConfig(icon="🧑‍⚖️", temperature=0.0),
-            "test_writer_llm": LLMConfig(icon="🧪", max_tokens=384000, temperature=0.3)
+            "test_writer_llm": LLMConfig(icon="🧪", max_tokens=380000, temperature=0.3)
         }
     )
 
     max_iterations: int = Field(int(os.getenv("MAX_ITERATIONS", 5)), ge=1, le=50)
-    robustness_threshold: int = Field(int(os.getenv("ROBUSTNESS_THRESHOLD", 5)), ge=0, le=100)
+    robustness_threshold: int = Field(int(os.getenv("ROBUSTNESS_THRESHOLD", 95)), ge=0, le=100)
 
     ollama_runtime: OllamaRuntimeConfig = Field(default_factory=OllamaRuntimeConfig)

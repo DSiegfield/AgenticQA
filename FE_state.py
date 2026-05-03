@@ -8,7 +8,7 @@ def init_state() -> GlobalSettings:
         st.session_state.app_config = GlobalSettings(
             # agents={
             #     "developer": LLMConfig(model="qwen2.5-coder:7b"),
-            #     "refactor": LLMConfig(model="qwen2.5-coder:7b"),
+            #     "refactors": LLMConfig(model="qwen2.5-coder:7b"),
             #     "hacker": LLMConfig(model="deepseek-r1:7b", temperature=0.7),
             #     "judge": LLMConfig(model="phi3.5:latest", temperature=0.0)
             # }

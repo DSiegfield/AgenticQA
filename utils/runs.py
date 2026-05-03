@@ -11,7 +11,8 @@ def save_run(state: QAState) -> Path:
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     status = report.final_status if report else "UNKNOWN"
     filename = RUNS_DIR / f"run_{timestamp}_{status}.json"
-    filename.write_text(state.model_dump_json(indent=2), encoding="utf-8")
+    with open(f"{filename}.json", "w", encoding="utf-8") as f:
+        f.write(state.model_dump_json(indent=4))
     return filename
 
 def load_run(filepath: Path) -> QAState:

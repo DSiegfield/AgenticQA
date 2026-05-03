@@ -1,26 +1,14 @@
 
 import re
 import json
+from typing import Optional, Literal, List
+
+from models.arbitator import TestBreakdown, ArbitratorResponse
 from models.models import SandboxResult, IterationMidHistory
 from state import QAState
 from pydantic import BaseModel, Field
 from utils.types import StatusType
 
-
-class TestBreakdown(BaseModel):
-    code: int = Field(description="Number of failed tests related weak code")
-    edge_case: int = Field(description="Number of failed tests related to edge cases.")
-    security: int = Field(description="Number of failed tests related to security vulnerabilities.")
-    chaos: int = Field(description="Number of failed tests related to unexpected system behavior or chaos engineering.")
-
-class ArbitratorResponse(BaseModel):
-    """Structured report of test results, robustness scoring, and refactoring feedback."""
-    tests_passed: int
-    tests_failed: int
-    tests_error: int
-    robustness_score: int = Field(ge=0, le=100, description="Final score from 0 to 100 based on pass rate and penalties.")
-    breakdown: TestBreakdown
-    refactor_feedback: str = Field(description="Actionable feedback including failing tests, error messages, and 1-line fix hints.")
 
 
 def _compute_score(sandbox: SandboxResult, breakdown: TestBreakdown) -> int:
@@ -50,20 +38,16 @@ def _fallback_score(sandbox: SandboxResult) -> int:
 ARBITRATOR_PROMPT = """
 You are a QA arbitrator reviewing pytest results.
 
-Your job has two parts:
-1. Classify every failing test into exactly one category:
-   - code: wrong logic, incorrect return values, missing behaviour
-   - edge_case: boundary values, empty inputs, nulls, extremes
-   - security: auth bypass, injection, IDOR, data leaks
-   - chaos: race conditions, concurrency, unexpected state transitions
+Your response must contain one fix entry per failing or errored test ({tests_failed} failed + {tests_error} errored = {total} total fixes expected).
+Fixes must be ordered by severity: security → chaos → edge_case → code.
+The sum of all breakdown category counts must equal {total}.
 
-2. For each failing test, provide the test name, the error message, and a one-line concrete fix hint.
+When inferring source_file and lines, use the traceback paths — not the test file path.
+If a test has no traceback, infer the source file from the test name and module structure.
 
-The total of all breakdown categories must equal the number of failing tests below.
-
-Tests passed:  {tests_passed}
-Tests failed:  {tests_failed}
-Tests errors:  {tests_error}
+Tests passed: {tests_passed}
+Tests failed: {tests_failed}
+Tests errors: {tests_error}
 
 Pytest output:
 {output}
@@ -79,21 +63,23 @@ def arbitrator(state: QAState) -> dict:
 
     structured_llm = state.llm_chats.judge_llm.with_structured_output(ArbitratorResponse)
 
-    try:
-        parsed: ArbitratorResponse = structured_llm.invoke(
-            ARBITRATOR_PROMPT.format(
-                tests_passed=sandbox.tests_passed,
-                tests_failed=sandbox.tests_failed,
-                tests_error=sandbox.tests_error,
-                output=sandbox.failures_summary or sandbox.stdout,
-            )
+
+    parsed: ArbitratorResponse = structured_llm.invoke(
+        ARBITRATOR_PROMPT.format(
+            tests_passed=sandbox.tests_passed,
+            tests_failed=sandbox.tests_failed,
+            tests_error=sandbox.tests_error,
+            output=sandbox.failures_summary or sandbox.stdout,
         )
+    )
+
+    feedback = parsed.refactor_feedback
+
+    try:
         score = _compute_score(sandbox, parsed.breakdown)
-        feedback = parsed.refactor_feedback
     except Exception as e:
         print(f"arbitrator: LLM failed ({e}), using fallback score")
         score = _fallback_score(sandbox)
-        feedback = ""
 
     if score >= state.robustness_threshold:
         status: StatusType = "PASSED"

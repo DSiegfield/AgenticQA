@@ -1,8 +1,5 @@
 from typing import Literal
-from unittest import case
-
 from langchain_core.messages import AIMessage, BaseMessage
-
 from models.test_learning import load_lessons, SUMMARIZE_AFTER
 from state import QAState
 from utils.helpers import has_tool_calls
@@ -11,7 +8,7 @@ from utils.helpers import has_tool_calls
 def route_refactor_execute(state: QAState) -> Literal["refactor_tools", "track_diff"]:
     """
     Replace tools_condition for refactor_execute.
-    The node stores its last AIMessage in state.agents.refactor.current_output.
+    The node stores its last AIMessage in state.agents.refactors.current_output.
     """
     msg = state.current_refactor_actions
     if isinstance(msg, BaseMessage) and has_tool_calls(msg):
@@ -82,3 +79,13 @@ def route_after_test_manager(state: QAState) -> Literal[
         case "HOLD":
             return "test_executor"
         case _: raise KeyError(f"Unknown test mode: {mode}")
+
+
+def route_after_finish_iteration(state: QAState) -> Literal["prepare_workspace","skip_analysts"]:
+        if state.iteration == 0:
+            return "prepare_workspace"
+
+        match state.analysis_lvl:
+            case "Full":  return "prepare_workspace"
+            case "Lean": return "skip_analysts"
+            case _: raise KeyError(f"Unknown analysis lvl: {state.analysis_lvl}")

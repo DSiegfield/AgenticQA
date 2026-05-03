@@ -1,7 +1,10 @@
 import copy
+
+from langchain_core.messages import RemoveMessage
 from utils.workspace import read_codebase, snapshot_workspace, compute_diff, create_workspace
 from state import QAState
-from models.models import HistoryRecord, IterationMidHistory
+from models.models import HistoryRecord
+from langgraph.graph.message import REMOVE_ALL_MESSAGES
 
 
 def clone_codebase(state: QAState):
@@ -84,5 +87,5 @@ def finish_iteration(state: QAState):
         "current_refactor_actions": None,
         "iteration_start_snapshot": None,
         "test_attempts": 0,
-        "refactor_messages": []
+        "refactor_messages": [RemoveMessage(id=REMOVE_ALL_MESSAGES)]
     }

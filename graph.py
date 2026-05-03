@@ -11,7 +11,8 @@ from FE_state import init_state
 from llm import LLMChats
 from state import QAState
 from nodes import *
-from nodes.routers import route_refactor_execute, route_error_analyst, route_after_arbitrator, route_after_test_judge, route_test_writer
+from nodes.routers import route_refactor_execute, route_error_analyst, route_after_arbitrator, route_after_test_judge, \
+    route_test_writer, route_after_finish_iteration
 from utils.runs import save_run
 from utils.workspace import apply_patch, read_file, search_code, create_workspace
 
@@ -43,6 +44,7 @@ builder.add_node("build_error_context",   build_focused_context)
 builder.add_node("capture_snapshot",      capture_snapshot)
 builder.add_node("track_diff",            track_diff)
 builder.add_node("finish_iteration",      finish_iteration)
+builder.add_node("skip_analysts",         skip_analysts)
 
 # Agents
 builder.add_node("security_probe",      security_probe)
@@ -139,7 +141,17 @@ builder.add_conditional_edges(
 )
 builder.add_edge("refactor_tools",   "refactor_execute")
 builder.add_edge("track_diff",       "finish_iteration")
-builder.add_edge("finish_iteration", "prepare_workspace")
+
+builder.add_conditional_edges(
+    "finish_iteration",
+    route_after_finish_iteration,
+    {
+        "prepare_workspace": "prepare_workspace",
+        "skip_analysts":     "skip_analysts",
+    },
+)
+
+builder.add_edge("skip_analysts",    "test_manager")
 builder.add_edge("chronicler",       END)
 
 
