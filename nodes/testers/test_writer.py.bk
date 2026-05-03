@@ -1,4 +1,5 @@
 from state import QAState
+from utils.helpers import strip_fences
 
 TEST_WRITER_PROMPT = """
 You are a senior test engineer.
@@ -120,16 +121,6 @@ OUTPUT:
 - No explanations
 """
 
-
-def _strip_fences(text: str) -> str:
-    lines = text.strip().splitlines()
-    if lines and lines[0].strip().startswith("```"):
-        lines = lines[1:]
-    if lines and lines[-1].strip() == "```":
-        lines = lines[:-1]
-    return "\n".join(lines).strip()
-
-
 def test_writer(state: QAState) -> dict:
     if state.errors and state.tests:
         prompt = FIX_PROMPT.format(
@@ -149,5 +140,8 @@ def test_writer(state: QAState) -> dict:
         )
 
     raw = state.llm_chats.refactor_llm.invoke(prompt).content
-    #return {"tests": raw, "errors": None}33
-    return {"tests": _strip_fences(raw), "errors": None}
+
+    return {
+        "tests": strip_fences(raw),
+        "errors": None
+    }

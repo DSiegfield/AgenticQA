@@ -7,7 +7,7 @@ class TestContextResponse(BaseModel):
     """Files most worth testing, ranked by risk based on code analysis and attack surface."""
     focused_files: List[str] = Field(
         description=(
-            "Up to 5 relative file paths ordered by testing priority — "
+            "Up to 3 relative file paths ordered by testing priority — "
             "prefer files with complex logic, external dependencies, security surface, "
             "or that were flagged by multiple analysis agents."
         )
@@ -16,10 +16,6 @@ class TestContextResponse(BaseModel):
 
 TEST_FILES_PROMPT = """
 You are a senior QA engineer deciding where to focus testing effort.
-
-Available tools:
-read_file: inspect a specific file
-search_code: try to find a piece of code in the codebase
 
 You have the following analysis of the codebase:
 
@@ -38,17 +34,14 @@ Chaos Inputs:
 Project tree:
 {project_tree}
 
-Select up to 3 source files that have the highest testing value.
+Select up to 3 source files with the highest testing value.
 Prioritise files that:
 - Contain complex or branching business logic
 - Were flagged by multiple agents above
 - Handle external I/O, auth, or user input
 - Are likely to break under edge cases or malicious input
 
-Your Task:
-Identify the files that need to be modified to tested. 
-Output ONLY a comma-separated list of relative file paths (e.g., 'src/auth.py, models/user.py'). 
-If no clear file is identified, point to the most likely entry point.
+If no clear file is identified, return the most likely entry point.
 """
 
 

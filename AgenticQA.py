@@ -6,7 +6,6 @@ from dotenv import load_dotenv
 from FE_state import init_state
 from graph import start_graph
 from models.global_settings import GlobalSettings
-from models.responses import ChroniclerReport
 
 load_dotenv()
 st.set_page_config(page_title="LLM Control Center", layout="wide")
@@ -120,7 +119,7 @@ st.divider()
 st.subheader("💻 Agent Execution")
 
 if st.button(
-    "⏳ A executar..." if is_running else "🤖 Run LangGraph Agent",
+    "⏳ A executar..." if is_running else "Run LangGraph Agent",
     use_container_width=True,
     type="primary",
     disabled=is_running,

@@ -55,13 +55,19 @@ class LLMConfig(BaseModel):
         )
 
     def _generate_deepseek_chat(self) -> ChatDeepSeek:
+        extra_body = {}
+        if "deepseek-v4" in self.model:
+            extra_body["thinking"] = {"type": "disabled"}
+
         return ChatDeepSeek(
             model=self.model,
             top_p=self.top_p,
             max_tokens=self.max_tokens,
-            #api_key=SecretStr(self.api_key)
+            api_base="https://api.deepseek.com",
+            disabled_params={"tool_choice": None} if "deepseek-v4" in self.model else None,
+            model_kwargs={"extra_body": extra_body} if extra_body else {},
         )
-    
+
 
 
 class SandboxConfig(BaseModel):

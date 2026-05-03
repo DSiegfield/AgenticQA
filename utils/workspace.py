@@ -279,7 +279,11 @@ def snapshot_workspace(path: Path) -> Dict[str, str]:
 def compute_diff(old: Dict[str, str], new: Dict[str, str]) -> Dict[str, str]:
     diff_result = {}
     for file in set(old.keys()) | set(new.keys()):
-        if file in EXCLUDED_FILES: continue
+        # Skip excluded files and anything inside excluded directories
+        if file in EXCLUDED_FILES:
+            continue
+        if any(part in EXCLUDED_DIRS for part in Path(file).parts):
+            continue
         old_content = old.get(file, "")
         new_content = new.get(file, "")
         if old_content != new_content:

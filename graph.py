@@ -52,6 +52,7 @@ builder.add_node("code_analyst",        code_analyst)
 builder.add_node("test_writer",         test_writer)
 builder.add_node("test_executor",       test_executor)
 builder.add_node("test_judge",          test_judge)
+builder.add_node("test_manager",        test_manager)
 builder.add_node("lessons_summarizer",  lessons_summarizer)
 builder.add_node("refactor_plan",       refactor_plan)
 builder.add_node("refactor_execute",    refactor_execute)
@@ -64,7 +65,7 @@ builder.add_node("test_files_analyst",  test_files_analyst)
 # Tools
 builder.add_node("refactor_tools",      refactor_tools_node)
 builder.add_node("error_analyst_tools", error_analyst_node)
-builder.add_node("test_tools",          test_tools_node)
+#builder.add_node("test_tools",          test_tools_node)
 
 # Entry
 builder.set_entry_point("prepare_workspace")
@@ -76,7 +77,7 @@ builder.add_edge("edge_case",         "security_probe")
 builder.add_edge("security_probe",    "chaos")
 builder.add_edge("chaos",             "test_files_analyst")
 builder.add_edge("test_files_analyst","build_test_context")
-builder.add_edge("build_test_context", "test_writer")
+builder.add_edge("build_test_context","test_manager")
 
 # builder.add_conditional_edges(
 #     "test_writer",
@@ -88,20 +89,22 @@ builder.add_edge("build_test_context", "test_writer")
 # )
 
 #builder.add_edge("test_tools",        "test_writer")
-builder.add_edge("test_writer",        "test_executor")
-builder.add_edge("test_executor",     "test_judge")
+
+builder.add_edge("test_manager", "test_writer")
+builder.add_edge("test_writer",  "test_executor")
+builder.add_edge("test_executor","test_judge")
 
 builder.add_conditional_edges(
     "test_judge",
     route_after_test_judge,
     {
-        "lessons_summarizer": "lessons_summarizer",
-        "test_writer":        "test_writer",
-        "arbitrator":         "arbitrator",
+        "lessons_summarizer":    "lessons_summarizer",
+        "test_manager":          "test_manager",
+        "arbitrator":            "arbitrator",
     },
 )
 
-builder.add_edge("lessons_summarizer", "test_writer")
+builder.add_edge("lessons_summarizer", "test_manager")
 
 builder.add_conditional_edges(
     "arbitrator",

@@ -92,6 +92,6 @@ def refactor_execute(state: QAState):
     new_messages = ([initial_message] if not state.refactor_messages else []) + [response]
 
     return {
-        "current_refactor_actions": response,  # ✅ full AIMessage
-        "refactor_messages": new_messages,     # ✅ only new messages, add_messages appends
+        "current_refactor_actions": response,  # full AIMessage
+        "refactor_messages": new_messages,     # only new messages, add_messages appends
     }

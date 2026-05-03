@@ -1,4 +1,6 @@
 from typing import Literal
+from unittest import case
+
 from langchain_core.messages import AIMessage, BaseMessage
 
 from models.test_learning import load_lessons, SUMMARIZE_AFTER
@@ -38,11 +40,11 @@ def route_error_analyst(state: QAState) -> Literal["error_analyst_tools", "build
 
 #
 
-def route_after_test_judge(state: QAState) -> Literal["test_writer", "arbitrator", "lessons_summarizer"]:
+def route_after_test_judge(state: QAState) -> Literal["test_manager", "arbitrator", "lessons_summarizer"]:
     if state.errors and state.test_attempts < 10:
         if len(load_lessons().lessons) >= SUMMARIZE_AFTER:
             return "lessons_summarizer"
-        return "test_writer"
+        return "test_manager"
     return "arbitrator"
 
 
@@ -53,8 +55,8 @@ def route_after_arbitrator(state: QAState) -> Literal["error_analyst", "chronicl
     """
 
     # Não chegamos ao finish_iteration em early stop então max - 1
-    if state.iteration  >= state.max_iterations - 1:
-        return "chronicler"
+    # if state.iteration >= state.max_iterations - 1:
+    #     return "chronicler"
 
     if state.status != "ON GOING":
         return "chronicler"
@@ -62,3 +64,21 @@ def route_after_arbitrator(state: QAState) -> Literal["error_analyst", "chronicl
     return "error_analyst"
 
 
+def route_after_test_manager(state: QAState) -> Literal[
+    "test_writer_init",
+    "test_writer_fix",
+    "test_writer_expand",
+    "test_executor"
+]:
+    mode = state.test_mode
+
+    match mode:
+        case "INIT":
+            return "test_writer_init"
+        case "FIX":
+            return "test_writer_fix"
+        case "EXPAND":
+            return "test_writer_expand"
+        case "HOLD":
+            return "test_executor"
+        case _: raise KeyError(f"Unknown test mode: {mode}")

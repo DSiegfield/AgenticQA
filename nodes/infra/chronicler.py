@@ -46,8 +46,9 @@ def chronicler(state: QAState):
     
     # if state.current_mid_history:
     #     if not history or history[-1].iteration != state.current_mid_history.iteration:
-    state.history.append(state.current_mid_history)
 
+    # Save Tokens
+    state.history.append(state.current_mid_history)
     relevant_history = deepcopy(state.history)
 
     for history in relevant_history:

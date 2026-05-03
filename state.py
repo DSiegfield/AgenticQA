@@ -12,12 +12,35 @@ from models.responses import ChroniclerReport, RefactorPlan
 from langgraph.graph.message import add_messages
 
 from models.test_learning import Lesson, load_lessons
+from utils.types import TestModeType, StatusType
 
 
 def merge_agents(old: Agents, new: dict) -> Agents:
     merged = old.model_dump()
     merged.update(new)
     return Agents.model_validate(merged)
+
+def add_messages_with_reasoning(left: list[BaseMessage], right: list[BaseMessage]) -> list[BaseMessage]:
+    merged = add_messages(left, right)
+    # Restaura reasoning_content que o add_messages possa ter perdido
+    right_by_id = {m.id: m for m in right if hasattr(m, "id") and m.id}
+    result = []
+    for msg in merged:
+        original = right_by_id.get(getattr(msg, "id", None))
+        if (
+            original
+            and isinstance(original, AIMessage)
+            and "reasoning_content" in original.additional_kwargs
+            and "reasoning_content" not in msg.additional_kwargs
+        ):
+            msg = AIMessage(
+                content=msg.content,
+                additional_kwargs={**msg.additional_kwargs, "reasoning_content": original.additional_kwargs["reasoning_content"]},
+                tool_calls=msg.tool_calls,
+                id=msg.id,
+            )
+        result.append(msg)
+    return result
 
 
 class QAState(BaseModel):
@@ -44,6 +67,7 @@ class QAState(BaseModel):
     agents: Annotated[Agents, merge_agents] = Field(default_factory=Agents, exclude=True)
 
     # tests
+    test_mode: Optional[TestModeType] = Field(default=None, exclude=True)
     test_lessons: list[Lesson] = Field(default_factory=lambda: load_lessons().lessons, exclude=True)
     test_attempts: int = Field(default=0, exclude=True)
     tests: Optional[str] = Field(default=None, exclude=True)
@@ -58,7 +82,6 @@ class QAState(BaseModel):
     current_mid_history: Optional[IterationMidHistory] = Field(default=None, exclude=True)
     history: List[Union[IterationMidHistory, HistoryRecord]] = Field(
         default_factory=list,
-        exclude=True,
         description="Chronological list of iteration outcomes, including both partial (no refactor) and full (with refactor) records"
     )
 
@@ -71,8 +94,8 @@ class QAState(BaseModel):
     current_refactor_plan: Optional[RefactorPlan] = Field(default=None, exclude=True)
     current_refactor_actions: Optional[AIMessage] = Field(default=None, exclude=True)
     refactor_messages: Annotated[list[BaseMessage], add_messages] = Field(default_factory=list, exclude=True)
-    report: Optional[ChroniclerReport] = Field(default=None, exclude=True)
-    status: Literal["ON GOING", "MAX ITERATIONS REACHED", "PASSED"] = Field(default="ON GOING", exclude=True)
+    report: Optional[ChroniclerReport] = Field(default=None)
+    status: StatusType = Field(default="ON GOING")
 
     @property
     def format_context(self):

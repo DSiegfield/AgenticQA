@@ -10,7 +10,7 @@ def run_analyst(
     agent_key: str,
     schema: Type[BaseModel],
     prompt: str,
-    llm_key: str = "dev_llm",  # ou hacker_llm
+    llm_key: str = "dev_llm",
 ) -> dict:
     """
     Generic runner for analyst agents.

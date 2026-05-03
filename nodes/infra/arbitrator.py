@@ -6,6 +6,9 @@ from state import QAState
 from utils.sandbox import run_tests
 from pydantic import BaseModel, Field
 
+from utils.types import StatusType
+
+
 class TestBreakdown(BaseModel):
     code: int = Field(description="Number of failed tests related weak code")
     edge_case: int = Field(description="Number of failed tests related to edge cases.")
@@ -69,13 +72,12 @@ def arbitrator(state: QAState) -> dict:
         print(f"arbitrator: LLM structured output failed ({e}), using fallback score")
         score = _fallback_score(sandbox_result)
 
-    #TODO connect to state
     threshold = state.robustness_threshold
 
-    #TODO add to route
+    status : StatusType
     if score >= threshold:
         status = "PASSED"
-    elif state.iteration >= state.max_iterations:
+    elif state.iteration >= state.max_iterations - 1:
         status = "MAX ITERATIONS REACHED"
     else:
         status = "ON GOING"
@@ -127,8 +129,3 @@ def _fallback_score(sandbox_result: SandboxResult) -> int:
         return 0
 
     return int((sandbox_result.tests_passed / total) * 100)
-
-def route_after_arbitrator(state: QAState) -> str:
-    if state.status in ("PASSED", "MAX ITERATIONS REACHED"):
-        return "chronicler"
-    return "error_analyst"
