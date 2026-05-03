@@ -25,10 +25,11 @@ def _decide_test_mode(state: QAState) -> TestModeType:
     pass_rate = result.tests_passed / total
 
     # freeze logic
-    if pass_rate > 0.65:
-        return "HOLD"
+    # TODO fix this logic, for now ignore
+    if pass_rate > 0.95:
+        return "EXPAND"
 
-    return "EXPAND"
+    return "HOLD"
 
 
 def test_manager(state: QAState) -> dict:

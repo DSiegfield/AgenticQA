@@ -13,16 +13,16 @@ You are a senior engineer fixing a real codebase.
 History:
 {history}
 
-Focus files:
+Files you are allowed to modify (STRICT — no exceptions):
 {focus_files}
 
 Rules:
-Be consistent with the schema descriptions.
-Always ignore test_arena.py
-
-No code
-Be precise
-Max 5 files
+- You MUST only plan changes to the files listed above — ignore everything else in the history
+- If a fix requires changing a file not in the list above, skip it
+- No code — plan only
+- Be precise about what needs to change and why
+- Max 3 files
+- Never touch test_arena.py
 """
 
 REFACTOR_EXEC_PROMPT = """

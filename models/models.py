@@ -66,6 +66,11 @@ class IterationMidHistory(BaseModel):
         description="Pytest execution result. Use this to understand failures, errors, and test outcomes."
     )
 
+    refactor_feedback: str = Field(
+        default="",
+        description="Concrete per-failure fix hints from the arbitrator.",
+    )
+
     robustness_score: int = Field(
         ...,
         ge=0,
