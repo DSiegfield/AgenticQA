@@ -50,7 +50,7 @@ state: GlobalSettings = init_state()
 # -----------------------------
 DEEPSEEK_MODELS = ["deepseek-chat", "deepseek-reasoner","deepseek-v4-flash", "deepseek-v4-pro"]
 
-for agent_name, agent in state.agents.items():
+for agent_name, agent in state.llm_configs.items():
     with st.expander(f"{agent.icon} {agent_name}", expanded=True):
 
         # --- Tipo de LLM ---

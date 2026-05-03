@@ -19,6 +19,7 @@ class LLMChats(BaseModel):
     refactor_llm: Optional[ChatDeepSeek | ChatOllama] = None
     hacker_llm: Optional[ChatDeepSeek | ChatOllama] = None
     judge_llm: Optional[ChatDeepSeek | ChatOllama] = None
+    test_writer_llm: Optional[ChatDeepSeek | ChatOllama] = None
 
     @model_validator(mode='after')
     def activate_llms(self) -> Self:
@@ -27,10 +28,11 @@ class LLMChats(BaseModel):
         """
         config = init_state()
 
-        self.dev_llm = config.agents["dev_llm"].generate_chat()
-        self.refactor_llm = config.agents["refactor_llm"].generate_chat()
-        self.hacker_llm = config.agents["hacker_llm"].generate_chat()
-        self.judge_llm = config.agents["judge_llm"].generate_chat()
+        self.dev_llm = config.llm_configs["dev_llm"].generate_chat()
+        self.refactor_llm = config.llm_configs["refactor_llm"].generate_chat()
+        self.hacker_llm = config.llm_configs["hacker_llm"].generate_chat()
+        self.judge_llm = config.llm_configs["judge_llm"].generate_chat()
+        self.test_writer_llm = config.llm_configs["test_writer_llm"].generate_chat()
 
         return self
 

@@ -49,6 +49,7 @@ class LLMConfig(BaseModel):
     def _generate_ollama_chat(self) -> ChatOllama:
         return ChatOllama(
             model=self.model,
+            temperature=self.temperature,
             top_k=self.top_k,
             top_p=self.top_p,
             num_ctx=self.num_ctx
@@ -62,6 +63,7 @@ class LLMConfig(BaseModel):
         return ChatDeepSeek(
             model=self.model,
             top_p=self.top_p,
+            temperature=self.temperature,
             max_tokens=self.max_tokens,
             api_base="https://api.deepseek.com",
             disabled_params={"tool_choice": None} if "deepseek-v4" in self.model else None,
@@ -82,12 +84,13 @@ class GlobalSettings(BaseModel):
 
     sandbox: SandboxConfig = Field(default_factory=SandboxConfig)
 
-    agents: Dict[str, LLMConfig] = Field(
+    llm_configs: Dict[str, LLMConfig] = Field(
         default_factory=lambda: {
-            "dev_llm": LLMConfig(),
-            "refactor_llm": LLMConfig(icon="🛠️"),
-            "hacker_llm": LLMConfig(icon="🧑‍💻"),
-            "judge_llm": LLMConfig(icon="🧑‍⚖️"),
+            "dev_llm": LLMConfig(temperature=0.2),
+            "refactor_llm": LLMConfig(icon="🛠️", temperature=0.1),
+            "hacker_llm": LLMConfig(icon="🧑‍💻", temperature=0.8),
+            "judge_llm": LLMConfig(icon="🧑‍⚖️", temperature=0.0),
+            "test_writer_llm": LLMConfig(icon="🧪", max_tokens=384000, temperature=0.3)
         }
     )
 

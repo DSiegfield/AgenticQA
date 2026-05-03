@@ -72,7 +72,7 @@ def test_writer(state: QAState) -> dict:
     # ─────────────────────────────
     # LLM CALL
     # ─────────────────────────────
-    response = state.llm_chats.refactor_llm.invoke(prompt)
+    response = state.llm_chats.test_writer_llm.invoke(prompt)
 
     raw = response.content if hasattr(response, "content") else str(response)
 
