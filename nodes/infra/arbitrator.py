@@ -69,6 +69,7 @@ def arbitrator(state: QAState) -> dict:
             tests_passed=sandbox.tests_passed,
             tests_failed=sandbox.tests_failed,
             tests_error=sandbox.tests_error,
+            total=sandbox.tests_failed + sandbox.tests_error,
             output=sandbox.failures_summary or sandbox.stdout,
         )
     )

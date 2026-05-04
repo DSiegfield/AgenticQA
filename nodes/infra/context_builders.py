@@ -68,6 +68,7 @@ def finish_iteration(state: QAState):
         iteration=state.iteration,
         sandbox_result=copy.deepcopy(state.current_sandbox_result),
         refactor_plan=copy.deepcopy(state.current_refactor_plan),
+        refactor_feedback=copy.deepcopy(state.current_mid_history.refactor_feedback),
         diff=copy.deepcopy(state.current_diff),
         robustness_score=state.current_robustness_score,
         code_analyst=_code_analyst,
