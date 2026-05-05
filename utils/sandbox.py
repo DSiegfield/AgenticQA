@@ -177,9 +177,11 @@ def _parse_result(
         error = 1
 
     failures_summary = _extract_failures(combined)
+    errors_summary = _extract_erros(combined)
+
 
     return SandboxResult(
-        stdout=combined,
+        stdout=stdout,
         stderr=stderr,
         return_code=proc.returncode,
         tests_passed=passed,
@@ -187,6 +189,7 @@ def _parse_result(
         tests_error=error,
         duration_seconds=round(elapsed, 2),
         failures_summary=failures_summary,
+        errors_summary=errors_summary
     )
 
 
@@ -208,7 +211,23 @@ def _extract_failures(output: str) -> str:
     capture = False
 
     for line in output.splitlines():
-        if "FAILURES" in line or "ERRORS" in line:
+        if "FAILURES" in line:
+            capture = True
+        if capture:
+            lines.append(line)
+
+    return "\n".join(lines[:50])
+
+def _extract_erros(output: str) -> str:
+    """
+    Extract relevant failure section for LLM feedback.
+    """
+
+    lines = []
+    capture = False
+
+    for line in output.splitlines():
+        if "ERRORS" in line:
             capture = True
         if capture:
             lines.append(line)

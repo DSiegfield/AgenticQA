@@ -16,6 +16,7 @@ class SandboxResult(BaseModel):
     tests_error: int
     duration_seconds: float
     failures_summary: Optional[str] = None
+    errors_summary: Optional[str] = None
 
 
 class AgentMemory(BaseModel):

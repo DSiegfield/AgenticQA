@@ -38,16 +38,20 @@ def _fallback_score(sandbox: SandboxResult) -> int:
 ARBITRATOR_PROMPT = """
 You are a QA arbitrator reviewing pytest results.
 
-Your response must contain one fix entry per failing or errored test ({tests_failed} failed + {tests_error} errored = {total} total fixes expected).
-Fixes must be ordered by severity: security → chaos → edge_case → code.
-The sum of all breakdown category counts must equal {total}.
-
-When inferring source_file and lines, use the traceback paths — not the test file path.
-If a test has no traceback, infer the source file from the test name and module structure.
+Rules:
+- fixes: one entry per failing/errored test, ordered by severity: security → chaos → edge_case → code
+- breakdown counts must sum to {total}
+- category: code=wrong logic, edge_case=boundary/nulls, security=auth/injection/IDOR, chaos=concurrency/race conditions
+- what_is_wrong: why the source code is broken, not just the assertion (1-2 sentences)
+- what_to_do: exact change to make, reference function/class name (1-3 sentences)
+- source_file: source file path from traceback, NOT the test file
+- lines: line range from traceback, null if unknown
+- feedback_summary: 2-3 sentences on recurring patterns and overall risk
 
 Tests passed: {tests_passed}
 Tests failed: {tests_failed}
 Tests errors: {tests_error}
+Total fixes expected: {total}
 
 Pytest output:
 {output}
