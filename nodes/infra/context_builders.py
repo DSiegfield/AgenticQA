@@ -32,7 +32,7 @@ def build_focused_context(state: QAState):
     context = read_codebase(
         workspace_path=state.workspace,
         focus_files=state.target_files,
-        preview_only=True,
+        preview_only=False,
     )
     return {
         "code": context,

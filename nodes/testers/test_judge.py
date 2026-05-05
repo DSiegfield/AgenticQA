@@ -143,11 +143,13 @@ def test_judge(state: QAState) -> dict:
 
     judge = state.llm_chats.judge_llm.with_structured_output(JudgeVerdict)
 
+    combined = (result.stdout or "") + (result.stderr or "")
+
     verdict: JudgeVerdict = judge.invoke(
         JUDGE_PROMPT.format(
             tests=state.tests,
             summary=summary,
-            errors=result.stderr or "",
+            errors=combined,
         )
     )
 
