@@ -36,7 +36,7 @@ CRITICAL:
 
 def refactor_execute(state: QAState):
     plan: RefactorPlan = state.current_refactor_plan
-    if not plan or not plan.requires_patch:
+    if not plan:
         return {}
 
     llm = state.llm_chats.refactor_llm.bind_tools(

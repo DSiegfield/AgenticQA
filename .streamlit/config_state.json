@@ -1,7 +1,7 @@
 {
   "sandbox": {
     "engine": "Podman",
-    "image": "localhost/arena-auto:22c3d68200bf",
+    "image": "arena-auto:22c3d68200bf",
     "timeout": 60,
     "source_code_path": "/home/dsantos/dev/marketapi_v2",
     "workspace_path": "/home/dsantos/dev/QAWorkspaces"
@@ -25,7 +25,7 @@
       "top_k": 40,
       "top_p": 1.0,
       "num_ctx": 8192,
-      "max_tokens": 384000
+      "max_tokens": 300000
     },
     "hacker_llm": {
       "model": "deepseek-v4-pro",
@@ -55,10 +55,10 @@
       "top_k": 40,
       "top_p": 1.0,
       "num_ctx": 8192,
-      "max_tokens": 384000
+      "max_tokens": 300000
     }
   },
-  "max_iterations": 2,
+  "max_iterations": 3,
   "robustness_threshold": 95,
   "ollama_runtime": {
     "use_distrobox": false,

@@ -1,8 +1,11 @@
+import os
 
 from models.models import AgentMemory
 from models.analysts import CodeAnalystOutput
 from state import QAState
 from utils.analyst import run_analyst
+
+N_FINDINGS = int(os.environ.get("NUMBER_OF_FINDINGS", "5"))
 
 ANALYST_PROMPT = """
 You are a senior software engineer focused ONLY on correctness.
@@ -32,7 +35,7 @@ Previous findings:
 
 TASK:
 
-Return AT MOST 5 findings.
+Return AT MOST {n_findings} findings.
 
 STRICT RULES:
 
@@ -59,7 +62,8 @@ def code_analyst(state: QAState):
     prompt = ANALYST_PROMPT.format(
         tree=state.project_tree,
         code=state.format_context,
-        memories=state.agents.code_analysis.retrieve_memories()
+        memories=state.agents.code_analysis.retrieve_memories(),
+        n_findings=N_FINDINGS
     )
 
     return run_analyst(

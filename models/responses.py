@@ -28,9 +28,9 @@ class RefactorPlan(BaseModel):
     impact: str = Field(
         description="Expected impact of the changes"
     )
-    requires_patch: bool = Field(
-        description="Whether actual code changes are required"
-    )
+    # requires_patch: bool = Field(
+    #     description="Whether actual code changes are required"
+    # )
 
 
 # ─── Chronicler Models ────────────────────────────────────────────────────────

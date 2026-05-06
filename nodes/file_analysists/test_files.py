@@ -1,13 +1,14 @@
+import os
 from typing import List
 from pydantic import BaseModel, Field
 from state import QAState
 
+N_FILES = int(os.getenv("NUMBER_OF_FILES_TO_FOCUS",3))
 
 class TestContextResponse(BaseModel):
     """Files most worth testing, ranked by risk based on code analysis and attack surface."""
     focused_files: List[str] = Field(
         description=(
-            "Up to 3 relative file paths ordered by testing priority — "
             "prefer files with complex logic, external dependencies, security surface, "
             "or that were flagged by multiple analysis agents."
         )
@@ -34,7 +35,7 @@ Chaos Inputs:
 Project tree:
 {project_tree}
 
-Select up to 3 source files with the highest testing value.
+Select up to {n_files} source files with the highest testing value.
 Prioritise files that:
 - Contain complex or branching business logic
 - Were flagged by multiple agents above
@@ -53,6 +54,7 @@ def test_files_analyst(state: QAState) -> dict:
         security=state.agents.security_probe.get_memory_from_iteration(state.iteration),
         chaos=state.agents.chaos.get_memory_from_iteration(state.iteration),
         project_tree=state.project_tree,
+        n_files=N_FILES,
     )
 
     structured_llm = state.llm_chats.dev_llm.with_structured_output(TestContextResponse)

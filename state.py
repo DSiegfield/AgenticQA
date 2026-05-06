@@ -47,7 +47,11 @@ class QAState(BaseModel):
     model_config = ConfigDict(ignored_types=(property,))
     is_llm_local: Optional[bool] = False
     robustness_threshold : float = int(os.getenv("ROBUSTNESS_THRESHOLD", 95))
-    analysis_lvl : AnalysisLvLType = Field(default=os.getenv("ANALYSIS_LVL", "Full"))
+
+    # analysis
+    analysis_lvl: AnalysisLvLType = Field(default=os.getenv("ANALYSIS_LVL", "Lean"))
+    number_of_files_to_focus: int = Field(default=int(os.getenv("NUMBER_OF_FILES_TO_FOCUS", 3)))
+    number_of_findings: int = Field(default=int(os.getenv("NUMBER_OF_FINDINGS", 3)))
 
     # workspace
     code: CodebaseContext = Field(default_factory=CodebaseContext)
@@ -68,11 +72,17 @@ class QAState(BaseModel):
 
     # tests
     test_mode: Optional[TestModeType] = Field(default=None)
-    test_lessons: list[Lesson] = Field(default_factory=lambda: load_lessons().lessons)
     test_attempts: int = Field(default=0)
     tests: Optional[str] = Field(default=None)
     test_results: Optional[str] = Field(default=None)
     errors: Optional[str] = Field(default=None)
+    previous_diagnoses: List[str] = Field(default_factory=list)
+    max_test_attempts: int = Field(default=int(os.getenv("MAX_TEST_ATTEMPTS", 5)))
+
+    # lessons
+    lessons_path: str = Field(default=os.getenv("LESSONS_PATH", "data/lessons"))
+    lessons_summarize_after: int = Field(default=int(os.getenv("LESSONS_SUMMARIZE_AFTER", 15)))
+    test_lessons: list[Lesson] = Field(default_factory=lambda: load_lessons().lessons)
 
     # iterations
     iteration: int = Field(default=0)

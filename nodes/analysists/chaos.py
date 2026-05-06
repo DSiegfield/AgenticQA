@@ -1,8 +1,10 @@
-from networkx.readwrite.json_graph import tree
+import os
 
 from models.analysts import ChaosOutput
 from state import QAState
 from utils.analyst import run_analyst
+
+N_FINDINGS = int(os.environ.get("NUMBER_OF_FINDINGS", "5"))
 
 CHAOS_PROMPT = """
 You are a chaos engineer.
@@ -59,7 +61,7 @@ STRICT RULES:
 - If unsure about location → DO NOT include the finding
 
 Return STRICTLY valid JSON matching the schema.
-Max 5 findings.
+Max {n_findings} findings.
 """
 
 def chaos(state: QAState):
@@ -67,6 +69,7 @@ def chaos(state: QAState):
         tree=state.project_tree,
         code=state.format_context,
         memories=state.agents.chaos.retrieve_memories(),
+        n_findings=N_FINDINGS,
     )
 
     return run_analyst(

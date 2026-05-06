@@ -1,13 +1,14 @@
 from pathlib import Path
-from typing import Optional, Literal, Dict
+from typing import Optional, Literal, Dict, Self
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, Field
+from langchain_openai import ChatOpenAI
+from pydantic import BaseModel, Field, model_validator
 import os
 from langchain_ollama import ChatOllama
 from langchain_deepseek import ChatDeepSeek
 
-from utils.types import EngineType
+from utils.types import EngineType, LLMProviderType, AnalysisLvLType
 
 load_dotenv()
 
@@ -21,13 +22,13 @@ class OllamaRuntimeConfig(BaseModel):
 
 class LLMConfig(BaseModel):
     model: str = DEFAULT_LLM
-    type: Literal["ollama", "deepseek"] = DEFAULT_PROVIDER
+    type: LLMProviderType = DEFAULT_PROVIDER
     icon: Optional[str] = "🖥️"
     temperature: Optional[float] = Field(0.1, ge=0.0, le=2.0)
     top_k: Optional[int] = Field(40, ge=1, le=200)  # ollama only
     top_p: Optional[float] = Field(1, ge=0.0, le=1.0)
     num_ctx: Optional[int] = Field(8192, ge=512, le=32768)  # ollama only
-    max_tokens: Optional[int] = Field(8192, ge=512, le=384000)  # deepseek only
+    max_tokens: Optional[int] = Field(8192, ge=512, le=384000)
     # api_key: Optional[SecretStr] = Field(default=None)
     #
     # @model_validator(mode="after")
@@ -39,12 +40,35 @@ class LLMConfig(BaseModel):
     #         self.api_key = key
     #     return self
 
+    @model_validator(mode="after")
+    def validate_max_tokens_by_provider(self) -> Self:
+        # Limites por provedor
+        if self.type == "openai": return self
+
+        limits = {
+            "openai": 128000,
+            "deepseek": 384000,
+            "ollama": 32768  # Exemplo para Ollama
+        }
+
+        limit = limits.get(self.type)
+
+        if limit and self.max_tokens > limit:
+            raise ValueError(
+                f"Para o provedor '{self.type}', o max_tokens não pode exceder {limit}. "
+            )
+
+        return self
+
+
+
     def generate_chat(self):
 
         match self.type:
 
             case "ollama": return self._generate_ollama_chat()
             case "deepseek": return self._generate_deepseek_chat()
+            case "openai": return self._generate_openai_chat()
             case _: raise KeyError(f"{self.type} does not exist")
 
     
@@ -72,6 +96,17 @@ class LLMConfig(BaseModel):
             model_kwargs={"extra_body": extra_body} if extra_body else {},
         )
 
+    def _generate_openai_chat(self) -> ChatOpenAI:
+        return ChatOpenAI(
+            model=self.model,
+            top_p=self.top_p,
+            temperature=self.temperature,
+            max_tokens=self.max_tokens,
+            model_kwargs={
+                "tool_choice": "auto",  # 🔥 importante
+            }
+        )
+
 
 
 class SandboxConfig(BaseModel):
@@ -83,20 +118,23 @@ class SandboxConfig(BaseModel):
 
 
 class GlobalSettings(BaseModel):
-
     sandbox: SandboxConfig = Field(default_factory=SandboxConfig)
-
     llm_configs: Dict[str, LLMConfig] = Field(
         default_factory=lambda: {
             "dev_llm": LLMConfig(temperature=0.2),
-            "refactor_llm": LLMConfig(icon="🛠️", max_tokens=380000, temperature=0.1),
+            "refactor_llm": LLMConfig(icon="🛠️", max_tokens=384000, temperature=0.1),
             "hacker_llm": LLMConfig(icon="🧑‍💻", temperature=0.8),
             "judge_llm": LLMConfig(icon="🧑‍⚖️", temperature=0.0),
-            "test_writer_llm": LLMConfig(icon="🧪", max_tokens=380000, temperature=0.3)
+            "test_writer_llm": LLMConfig(icon="🧪", max_tokens=384000, temperature=0.3)
         }
     )
-
     max_iterations: int = Field(int(os.getenv("MAX_ITERATIONS", 5)), ge=1, le=50)
     robustness_threshold: int = Field(int(os.getenv("ROBUSTNESS_THRESHOLD", 95)), ge=0, le=100)
+    analysis_lvl: AnalysisLvLType = Field(os.getenv("ANALYSIS_LVL", "Lean"))
+    number_of_files_to_focus: int = Field(int(os.getenv("NUMBER_OF_FILES_TO_FOCUS", 3)), ge=1, le=20)
+    number_of_findings: int = Field(int(os.getenv("NUMBER_OF_FINDINGS", 3)), ge=1, le=20)
+    lessons_path: str = Field(os.getenv("LESSONS_PATH", "data/lessons"))
+    lessons_summarize_after: int = Field(int(os.getenv("LESSONS_SUMMARIZE_AFTER", 20)), ge=1, le=100)
+    max_test_attempts: int = Field(int(os.getenv("MAX_TEST_ATTEMPTS", 5)), ge=1, le=20)
 
     ollama_runtime: OllamaRuntimeConfig = Field(default_factory=OllamaRuntimeConfig)

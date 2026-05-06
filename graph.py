@@ -171,13 +171,28 @@ def start_graph():
     )
 
     state = QAState(
+        # workspace / container
         source_path=sandbox.source_code_path,
         workspace=workspace,
-        robustness_threshold=config.robustness_threshold,
         engine=sandbox.engine,
         container_timeout=sandbox.timeout,
         image=sandbox.image,
+
+        # iterations
         max_iterations=config.max_iterations,
+        max_test_attempts=config.max_test_attempts,
+
+        # thresholds & analysis
+        robustness_threshold=config.robustness_threshold,
+        analysis_lvl=config.analysis_lvl,
+        number_of_files_to_focus=config.number_of_files_to_focus,
+        number_of_findings=config.number_of_findings,
+
+        # lessons
+        lessons_path=config.lessons_path,
+        lessons_summarize_after=config.lessons_summarize_after,
+
+        # llms
         llm_chats=LLMChats(),
     )
 
@@ -194,7 +209,8 @@ def start_graph():
         graph = builder.compile(checkpointer=memory)
         result = graph.invoke(state, config=run_config, print_mode="updates")
 
-    save_run(state=state)
+    final_state = QAState(**result)
+    save_run(state=final_state)
 
     return result.get("report"), result.get("history", [])
 

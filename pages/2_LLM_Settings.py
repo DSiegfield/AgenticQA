@@ -49,13 +49,14 @@ state: GlobalSettings = init_state()
 # 🤖 CONFIG DOS AGENTES
 # -----------------------------
 DEEPSEEK_MODELS = ["deepseek-chat", "deepseek-reasoner","deepseek-v4-flash", "deepseek-v4-pro"]
+OPENAPI_MODELS = ["gpt-5.5", "gpt-5.4", "gpt-5.4-mini"]
 
 for agent_name, agent in state.llm_configs.items():
     with st.expander(f"{agent.icon} {agent_name}", expanded=True):
 
         # --- Tipo de LLM ---
         agent.type = st.radio(
-            "Provider", ["ollama", "deepseek"],
+            "Provider", ["ollama", "deepseek", "openai"],
             index=0 if agent.type == "ollama" else 1,
             horizontal=True,
             key=f"{agent_name}_type"
@@ -70,10 +71,17 @@ for agent_name, agent in state.llm_configs.items():
                     index=models.index(agent.model) if agent.model in models else 0,
                     key=f"{agent_name}_model"
                 )
-            else:
+            if agent.type == "deepseek":
                 agent.model = st.selectbox(
                     "Model", DEEPSEEK_MODELS,
                     index=DEEPSEEK_MODELS.index(agent.model) if agent.model in DEEPSEEK_MODELS else 0,
+                    key=f"{agent_name}_model"
+                )
+
+            if agent.type == "openai":
+                agent.model = st.selectbox(
+                    "Model", OPENAPI_MODELS,
+                    index=OPENAPI_MODELS.index(agent.model) if agent.model in OPENAPI_MODELS else 0,
                     key=f"{agent_name}_model"
                 )
 
@@ -126,3 +134,13 @@ for agent_name, agent in state.llm_configs.items():
             )
             if api_key:
                 os.environ["DEEPSEEK_API_KEY"] = api_key
+
+        if agent.type == "openai":
+            api_key = st.text_input(
+                "🔑 OpenAI API Key",
+                value=os.getenv("OPENAI_API_KEY", ""),
+                type="password",
+                key=f"{agent_name}_apikey"
+            )
+            if api_key:
+                os.environ["OPENAI_API_KEY"] = api_key

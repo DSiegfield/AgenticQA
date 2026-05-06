@@ -1,5 +1,10 @@
-from pydantic import BaseModel, Field
+from __future__ import annotations
+
+import os
+from collections import Counter
 from typing import List, Literal
+
+from pydantic import BaseModel, Field, field_validator
 
 
 # ─────────────────────────────────────────────
@@ -49,9 +54,14 @@ class CodeFinding(BaseFinding):
 class CodeAnalystOutput(BaseModel):
     findings: List[CodeFinding] = Field(
         ...,
-        max_length=5,
         description="Top logic-related issues"
     )
+
+    @field_validator("findings")
+    @classmethod
+    def limit_findings(cls, v: list) -> list:
+        n = int(os.environ.get("NUMBER_OF_FINDINGS", "5"))
+        return v[:n]
 
 
 # ─────────────────────────────────────────────
@@ -65,9 +75,14 @@ class EdgeFinding(BaseFinding):
 class EdgeOutput(BaseModel):
     findings: List[EdgeFinding] = Field(
         ...,
-        max_length=5,
         description="Top edge case issues"
     )
+
+    @field_validator("findings")
+    @classmethod
+    def limit_findings(cls, v: list) -> list:
+        n = int(os.environ.get("NUMBER_OF_FINDINGS", "5"))
+        return v[:n]
 
 
 # ─────────────────────────────────────────────
@@ -81,9 +96,14 @@ class SecurityFinding(BaseFinding):
 class SecurityOutput(BaseModel):
     findings: List[SecurityFinding] = Field(
         ...,
-        max_length=5,
         description="Top security vulnerabilities"
     )
+
+    @field_validator("findings")
+    @classmethod
+    def limit_findings(cls, v: list) -> list:
+        n = int(os.environ.get("NUMBER_OF_FINDINGS", "5"))
+        return v[:n]
 
 
 # ─────────────────────────────────────────────
@@ -97,9 +117,14 @@ class ChaosFinding(BaseFinding):
 class ChaosOutput(BaseModel):
     findings: List[ChaosFinding] = Field(
         ...,
-        max_length=5,
         description="Top chaos/runtime issues"
     )
+
+    @field_validator("findings")
+    @classmethod
+    def limit_findings(cls, v: list) -> list:
+        n = int(os.environ.get("NUMBER_OF_FINDINGS", "5"))
+        return v[:n]
 
 
 # ─────────────────────────────────────────────
@@ -150,9 +175,6 @@ def merge_all_findings(
 # ─────────────────────────────────────────────
 # Helper: ranking de ficheiros problemáticos
 # ─────────────────────────────────────────────
-
-from collections import Counter
-
 
 def rank_files(findings: List[UnifiedFinding]) -> List[str]:
     counter = Counter()

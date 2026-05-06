@@ -60,13 +60,15 @@ JUDGE_PROMPT = """
     You are a Python test debugging expert.
     Your ONLY job is to detect broken test infrastructure.
 
+    Attempt: {attempt} of {max_attempts}
+
     Test file:
     {tests}
 
     Pytest summary:
     {summary}
 
-    Pytest stdout:
+    Pytest errors (collection errors, import errors, fixture errors):
     {errors}
 
     REWRITE ONLY for technical/structural errors:
@@ -75,6 +77,7 @@ JUDGE_PROMPT = """
     - Wrong endpoint path (404 = endpoint doesn't exist in the app)
     - Invalid mock setup (patching wrong module, wrong signature)
     - asyncio/sync mismatch
+    - Any error in the "errors" section above
 
     CODE_FAIL for everything else:
     - Wrong status codes (401, 403, 400, 422, 500...)
@@ -89,6 +92,7 @@ JUDGE_PROMPT = """
     - You do NOT evaluate whether the app behavior is correct
     - You do NOT suggest what status codes the app SHOULD return
     - You ONLY detect tests that cannot run due to technical errors
+    - If the "errors" section is non-empty, that is almost always a REWRITE
     - If decision=REWRITE, populate diagnosis with exactly what is wrong and how to fix it
     """
 
@@ -113,12 +117,13 @@ def _has_errors(result) -> bool:
 def _has_failures(result) -> bool:
     return result.tests_failed > 0
 
-def _format_result(result):
-    summary = f"""
-        errors: {result.tests_error}
-        return_code: {result.return_code}
-        """
-    return summary.strip(), result.errors_summary or ""
+def _format_summary(result) -> str:
+    return (
+        f"passed: {result.tests_passed} | "
+        f"failed: {result.tests_failed} | "
+        f"errors: {result.tests_error} | "
+        f"return_code: {result.return_code}"
+    )
 
 
 # ── Node ───────────────────────────────────────────────────────────────────────
@@ -131,25 +136,30 @@ def test_judge(state: QAState) -> dict:
 
     attempts = (state.test_attempts or 0) + 1
 
-    # só falhas, sem erros → CODE_FAIL direto, sem chamar o LLM
+    # Only failures, no collection/structural errors → CODE_FAIL, skip LLM
     if _has_failures(result) and not _has_errors(result):
         return {"test_attempts": attempts, "errors": None}
 
-    # sem necessidade de análise
+    # Nothing wrong or max attempts reached → let graph continue
     if not _has_errors(result) or attempts >= MAX_TEST_ATTEMPTS:
         return {"test_attempts": attempts, "errors": None}
 
-    summary, errors = _format_result(result)
+    summary = _format_summary(result)
+    errors_section = result.errors_summary or ""
+
+    # If errors section is empty but we have errors, fall back to full output
+    if not errors_section:
+        errors_section = ((result.stdout or "") + (result.stderr or ""))[-3000:]
 
     judge = state.llm_chats.judge_llm.with_structured_output(JudgeVerdict)
 
-    combined = (result.stdout or "") + (result.stderr or "")
-
     verdict: JudgeVerdict = judge.invoke(
         JUDGE_PROMPT.format(
+            attempt=attempts,
+            max_attempts=MAX_TEST_ATTEMPTS,
             tests=state.tests,
             summary=summary,
-            errors=combined,
+            errors=errors_section,
         )
     )
 
@@ -157,12 +167,18 @@ def test_judge(state: QAState) -> dict:
     if verdict.decision == "PASS":
         return {"test_attempts": attempts, "errors": None}
 
-    # 🔵 CODE_FAIL → segue para refactor
+    # 🔵 CODE_FAIL → proceed to refactor
     if verdict.decision == "CODE_FAIL":
         return {"test_attempts": attempts, "errors": None}
 
-    # 🔴 REWRITE → corrigir testes
+    # 🔴 REWRITE → fix tests
     diagnosis = verdict.diagnosis
+
+    # Guard: if this exact diagnosis was already tried, avoid infinite loop
+    previous_diagnoses = state.previous_diagnoses or []
+    if diagnosis in previous_diagnoses:
+        # Same error, different attempt — give up on rewriting, treat as CODE_FAIL
+        return {"test_attempts": attempts, "errors": None}
 
     extractor = state.llm_chats.judge_llm.with_structured_output(ExtractedLesson)
     extracted: ExtractedLesson = extractor.invoke(
@@ -184,4 +200,5 @@ def test_judge(state: QAState) -> dict:
         "errors": diagnosis,
         "needs_summarize": needs_summarize,
         "test_lessons": log.lessons,
+        "previous_diagnoses": previous_diagnoses + [diagnosis],
     }

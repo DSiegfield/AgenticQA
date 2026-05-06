@@ -21,7 +21,7 @@ CONSTRAINTS:
 - No new dependencies
 - Deterministic tests only
 - Mock when needed
-- Keep tests simple (< 750 LOC)
+- Keep tests simple (< 750 Lines of Code)
 
 STRICTLY FORBIDDEN:
 

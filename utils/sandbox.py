@@ -174,11 +174,10 @@ def _parse_result(
 
     # crash detection
     if proc.returncode != 0 and passed == 0 and failed == 0:
-        error = 1
+        error = max(error, 1)
 
     failures_summary = _extract_failures(combined)
-    errors_summary = _extract_erros(combined)
-
+    errors_summary = _extract_errors(combined)
 
     return SandboxResult(
         stdout=stdout,
@@ -189,7 +188,7 @@ def _parse_result(
         tests_error=error,
         duration_seconds=round(elapsed, 2),
         failures_summary=failures_summary,
-        errors_summary=errors_summary
+        errors_summary=errors_summary,
     )
 
 
@@ -204,32 +203,41 @@ def _extract_int(pattern: str, text: str) -> int:
 
 def _extract_failures(output: str) -> str:
     """
-    Extract relevant failure section for LLM feedback.
+    Extract FAILURES section for LLM feedback.
     """
-
     lines = []
     capture = False
 
     for line in output.splitlines():
-        if "FAILURES" in line:
+        if re.search(r"={3,} FAILURES", line):
             capture = True
         if capture:
             lines.append(line)
+        if capture and re.match(r"=+ short test summary", line):
+            break
 
-    return "\n".join(lines[:50])
+    return "\n".join(lines[:80])
 
-def _extract_erros(output: str) -> str:
+
+def _extract_errors(output: str) -> str:
     """
-    Extract relevant failure section for LLM feedback.
-    """
+    Extract ERROR section for LLM feedback.
 
+    Captures:
+    - Collection errors  → 'ERROR collecting test_arena.py'
+    - Runtime errors     → '====== ERRORS ======'
+    - Internal errors    → 'INTERNALERROR'
+    """
     lines = []
     capture = False
 
     for line in output.splitlines():
-        if "ERRORS" in line:
+        if re.search(r"(={3,} ERRORS |ERROR collecting |INTERNALERROR)", line):
             capture = True
         if capture:
             lines.append(line)
+        # stop at the short test summary so we don't bleed into failures
+        if capture and re.match(r"=+ short test summary", line):
+            break
 
-    return "\n".join(lines[:50])
+    return "\n".join(lines[:80])
