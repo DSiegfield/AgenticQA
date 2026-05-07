@@ -5,8 +5,6 @@ from models.analysts import CodeAnalystOutput
 from state import QAState
 from utils.analyst import run_analyst
 
-N_FINDINGS = int(os.environ.get("NUMBER_OF_FINDINGS", "5"))
-
 ANALYST_PROMPT = """
 You are a senior software engineer focused ONLY on correctness.
 
@@ -63,7 +61,7 @@ def code_analyst(state: QAState):
         tree=state.project_tree,
         code=state.format_context,
         memories=state.agents.code_analysis.retrieve_memories(),
-        n_findings=N_FINDINGS
+        n_findings=state.number_of_findings,
     )
 
     return run_analyst(

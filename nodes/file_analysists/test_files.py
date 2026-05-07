@@ -1,9 +1,8 @@
-import os
+
 from typing import List
 from pydantic import BaseModel, Field
 from state import QAState
 
-N_FILES = int(os.getenv("NUMBER_OF_FILES_TO_FOCUS",3))
 
 class TestContextResponse(BaseModel):
     """Files most worth testing, ranked by risk based on code analysis and attack surface."""
@@ -54,7 +53,7 @@ def test_files_analyst(state: QAState) -> dict:
         security=state.agents.security_probe.get_memory_from_iteration(state.iteration),
         chaos=state.agents.chaos.get_memory_from_iteration(state.iteration),
         project_tree=state.project_tree,
-        n_files=N_FILES,
+        n_files=state.number_of_files_to_focus,
     )
 
     structured_llm = state.llm_chats.dev_llm.with_structured_output(TestContextResponse)

@@ -1,10 +1,7 @@
-import os
 
 from models.analysts import SecurityOutput
 from state import QAState
 from utils.analyst import run_analyst
-
-N_FINDINGS = int(os.environ.get("NUMBER_OF_FINDINGS", "5"))
 
 SECURITY_PROMPT = """
 You are a security engineer performing vulnerability analysis.
@@ -70,7 +67,7 @@ def security_probe(state: QAState):
         tree=state.project_tree,
         code=state.format_context,
         memories=state.agents.security_probe.retrieve_memories(),
-        n_findings=N_FINDINGS,
+        n_findings=state.number_of_findings,
     )
 
     return run_analyst(

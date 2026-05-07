@@ -3,8 +3,6 @@ from state import QAState
 from pydantic import BaseModel, Field
 from typing import List
 
-N_FILES = int(os.getenv("NUMBER_OF_FILES_TO_FOCUS",3))
-
 class ErrorAnalysisResponse(BaseModel):
     """Files most likely responsible for the failures, based on error logs and project structure."""
     focused_files: List[str] = Field(
@@ -38,7 +36,7 @@ def error_analyst(state: QAState):
         tree=state.project_tree,
         errors=state.current_sandbox_result.failures_summary,
         tests=state.tests,
-        n_files=N_FILES,
+        n_files=state.number_of_files_to_focus,
     )
     structured_llm = state.llm_chats.dev_llm.with_structured_output(ErrorAnalysisResponse)
     response = structured_llm.invoke(prompt)
