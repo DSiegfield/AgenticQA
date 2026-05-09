@@ -1,21 +1,7 @@
 from nodes.testers.prompts import TEST_BASE_PROMPT, TEST_WRITE_PROMPT, TEST_EXPAND_PROMPT, TEST_FIX_PROMPT
 from state import QAState
-from utils.helpers import strip_fences
+from utils.helpers import strip_fences, build_signals
 
-def _build_signals(state: QAState) -> str:
-    return f"""
-Code Analysis:
-{state.agents.code_analysis.current_output}
-
-Edge Cases:
-{state.agents.edge_cases.current_output}
-
-Security:
-{state.agents.security_probe.current_output}
-
-Chaos:
-{state.agents.chaos.current_output}
-"""
 
 def _build_test_prompt(template: str, **kwargs) -> str:
     return template.format(
@@ -48,7 +34,7 @@ def test_writer(state: QAState) -> dict:
         prompt = _build_test_prompt(
             TEST_EXPAND_PROMPT,
             tests=state.tests,
-            signals=_build_signals(state),
+            signals=build_signals(state),
             lessons=getattr(state, "test_lessons", ""),
         )
 
@@ -65,7 +51,7 @@ def test_writer(state: QAState) -> dict:
         prompt = _build_test_prompt(
             TEST_WRITE_PROMPT,
             code=state.format_context,
-            signals=_build_signals(state),
+            signals=build_signals(state),
             lessons=getattr(state, "test_lessons", ""),
         )
 
@@ -78,7 +64,6 @@ def test_writer(state: QAState) -> dict:
 
     cleaned = strip_fences(raw)
 
-    # 🔥 HARD SAFETY (resolve o teu erro anterior)
     if not cleaned or not isinstance(cleaned, str):
         return {
             "errors": "test_writer returned empty output",

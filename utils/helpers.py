@@ -37,3 +37,38 @@ def should_skip_analysis(state: QAState) -> bool:
             return False
 
     return True
+
+def build_signals(state: QAState) -> str:
+    return f"""
+Code Analysis:
+{state.agents.code_analysis.current_output}
+
+Edge Cases:
+{state.agents.edge_cases.current_output}
+
+Security:
+{state.agents.security_probe.current_output}
+
+Chaos:
+{state.agents.chaos.current_output}
+"""
+
+def build_signal_it0(state: QAState) -> str:
+    if state.iteration == 0: raise Exception("Do not call build_signal_it0 on iteration 0")
+
+    history0 = state.history[0]
+
+    return f"""
+    Code Analysis:
+    {history0.code_analyst}
+
+    Edge Cases:
+    {history0.edge_case}
+
+    Security:
+    {history0.security}
+
+    Chaos:
+    {history0.chaos}
+    """
+    

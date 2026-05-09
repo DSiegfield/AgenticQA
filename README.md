@@ -19,6 +19,72 @@ langgraph dev
 ```
  
 ---
+
+## 📦 Configuração
+
+As variáveis de ambiente abaixo controlam o comportamento do sistema.
+
+---
+
+## 🐳 Execução e Sandbox
+
+| Variável | Descrição                                                                   | Exemplo |
+|----------|-----------------------------------------------------------------------------|---------|
+| `ENGINE` | Motor de execução de containers utilizado pelo sandbox(`Docker`, `Podman`). | `Podman` |
+| `SANDBOX_IMAGE` | Imagem base usada para execução de testes e análises.                       | `arena-pytest` |
+| `SANDBOX_TIMEOUT` | Tempo máximo de execução no sandbox (em segundos).                          | `60` |
+
+---
+
+## 📁 Diretórios
+
+| Variável | Descrição | Exemplo |
+|----------|----------|---------|
+| `SOURCE_CODE_PATH` | Caminho do código-fonte do projeto. | `/home/projeto` |
+| `WORK_SPACE_PATH` | Diretório de trabalho temporário para execução e artefactos. | `/home/qa-workspace` |
+| `LESSONS_PATH` | Diretório onde estão armazenadas lições ou datasets de aprendizagem. | `data/lessons` |
+
+---
+
+## ⚙️ Parâmetros de Execução
+
+| Variável | Descrição                                                 | Exemplo |
+|----------|-----------------------------------------------------------|---------|
+| `MAX_ITERATIONS` | Número máximo de iterações do sistema.                    | `2` |
+| `ROBUSTNESS_THRESHOLD` | Percentagem mínima de qualidade aceitável para aprovação. | `95` |
+| `ANALYSIS_LVL` | Nível de profundidade da análise (`Lean`, `Full`).        | `Lean` |
+| `NUMBER_OF_FILES_TO_FOCUS` | Número de ficheiros prioritários para análise.            | `3` |
+| `NUMBER_OF_FINDINGS` | Número máximo de problemas reportados por execução.       | `3` |
+
+---
+
+## 📚 Sistema de Aprendizagem
+
+| Variável | Descrição | Exemplo |
+|----------|----------|---------|
+| `LESSONS_SUMMARIZE_AFTER` | Número de lições após o qual é gerado um resumo automático. | `15` |
+| `MAX_TEST_ATTEMPTS` | Número máximo de tentativas para execução de testes. | `5` |
+
+---
+
+## 🤖 Modelos de IA
+
+| Variável | Descrição | Exemplo |
+|----------|----------|---------|
+| `DEFAULT_LLM` | Modelo de linguagem padrão usado no sistema. | `deepseek-v4-pro` |
+| `DEFAULT_PROVIDER` | Provider do modelo de IA. | `deepseek` |
+
+---
+
+## 🔑 API Keys
+
+> ⚠️ Estas chaves devem ser mantidas seguras e nunca expostas em repositórios públicos.
+
+| Variável | Descrição |
+|----------|----------|
+| `LANGSMITH_API_KEY` | API key para tracing e observabilidade de workflows LLM. |
+| `DEEPSEEK_API_KEY` | API key para acesso ao modelo DeepSeek. |
+| `OPENAI_API_KEY` | API key para acesso à OpenAI API. |
  
 ## Core Concept
  
@@ -30,7 +96,7 @@ Each iteration produces a structured record of what changed, what broke, and wha
  
 ---
  
-## Architecture
+## Core Architecture
  
 ```
 prepare_workspace

@@ -81,7 +81,12 @@ class ConvergenceAnalysis(BaseModel):
         description="Overall trend of the system across iterations"
     )
     score_evolution: List[int] = Field(
-        description="Robustness scores per iteration in order"
+        description="""
+                Robustness score (0-100). 
+                WEIGHTING: 80% weight on vulnerability resolution, 20% on test pass rate.
+                If a test passes but a vulnerability was ignored, the score should stagnate or drop.
+                The last iteration (verification only) should maintain the previous score unless tests fail.
+                """
     )
     assessment: str = Field(
         description="Detailed explanation of convergence behavior"

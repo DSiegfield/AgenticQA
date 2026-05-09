@@ -25,7 +25,7 @@
       "top_k": 40,
       "top_p": 1.0,
       "num_ctx": 8192,
-      "max_tokens": 300000
+      "max_tokens": 12000
     },
     "hacker_llm": {
       "model": "deepseek-v4-pro",
@@ -55,11 +55,17 @@
       "top_k": 40,
       "top_p": 1.0,
       "num_ctx": 8192,
-      "max_tokens": 300000
+      "max_tokens": 12000
     }
   },
-  "max_iterations": 3,
+  "max_iterations": 2,
   "robustness_threshold": 95,
+  "analysis_lvl": "Lean",
+  "number_of_files_to_focus": 3,
+  "number_of_findings": 3,
+  "lessons_path": "data/lessons",
+  "lessons_summarize_after": 15,
+  "max_test_attempts": 5,
   "ollama_runtime": {
     "use_distrobox": false,
     "distrobox_name": null

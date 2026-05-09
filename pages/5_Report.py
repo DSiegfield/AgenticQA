@@ -9,12 +9,14 @@ st.set_page_config(page_title="QA Report", layout="wide")
 report: ChroniclerReport | None = st.session_state.get("last_report")
 
 if not report:
-    st.warning("Nenhum report disponível. Corre o agente primeiro.")
+    st.warning("Nenhum report disponível.")
+    st.caption("Corre o agente **ou** importa um JSON na página principal.")
     if st.button("← Voltar"):
         st.switch_page("AgenticQA.py")
     st.stop()
-    
-col_pdf, col_json, _ = st.columns([1, 1, 3])
+
+# ── Download buttons ──────────────────────────────────────────────────────────
+col_pdf, col_json, col_back, _ = st.columns([1, 1, 1, 2])
 
 with col_pdf:
     pdf_bytes = generate_pdf(report)
@@ -29,11 +31,15 @@ with col_pdf:
 with col_json:
     st.download_button(
         label="📦 Download JSON",
-        data=json.dumps(report.model_dump(), indent=2),
+        data=json.dumps(report.model_dump(), indent=2, default=str),
         file_name="qa_report.json",
         mime="application/json",
         use_container_width=True,
     )
+
+with col_back:
+    if st.button("← Control Center", use_container_width=True):
+        st.switch_page("AgenticQA.py")
 
 # ── Status banner ─────────────────────────────────────────────────────────────
 st.title("📋 QA Audit Report")
@@ -45,9 +51,6 @@ status_color = {
 }.get(report.final_status, "info")
 
 getattr(st, status_color)(f"**{report.final_status}** — {report.total_iterations} iteration(s)")
-
-if st.button("← Voltar ao Control Center"):
-    st.switch_page("AgenticQA.py")
 
 st.divider()
 
@@ -66,6 +69,14 @@ col1, col2 = st.columns([1, 2])
 with col1:
     st.metric("Trend", report.convergence.trend.upper())
     st.metric("Production Ready", "✅" if report.final_assessment.production_ready else "❌")
+    # Score evolution mini-chart
+    if report.convergence.score_evolution:
+        import pandas as pd
+        df = pd.DataFrame({
+            "Iter": range(len(report.convergence.score_evolution)),
+            "Score": report.convergence.score_evolution,
+        })
+        st.line_chart(df.set_index("Iter"), height=140)
 with col2:
     st.write(report.convergence.assessment)
 
@@ -94,16 +105,27 @@ with right:
 
     st.markdown("#### 🛡️ Vulnerabilities")
     for vuln in report.vulnerabilities:
-        with st.expander(f"[{vuln.status.upper()}] {vuln.id} — {vuln.category}"):
+        status_emoji = {"open": "🔴", "fixed": "✅", "partial": "🟡"}.get(vuln.status, "")
+        with st.expander(
+            f"{status_emoji} [{vuln.status.upper()}] {vuln.id} — {vuln.category}"
+        ):
             st.write(vuln.description)
-            st.caption(f"Found in iteration {vuln.iteration_found} | Files: {', '.join(vuln.affected_files)}")
+            st.caption(
+                f"Iteration {vuln.iteration_found} | "
+                f"Files: {', '.join(vuln.affected_files)}"
+            )
 
 st.divider()
 
 # ── Problematic files ─────────────────────────────────────────────────────────
 st.subheader("📁 Most Problematic Files")
 for f in report.problematic_files:
-    with st.expander(f"[{f.severity.upper()}] {f.file_path} — {f.failure_count} failure(s)"):
+    severity_emoji = {
+        "critical": "🔴", "high": "🟠", "medium": "🟡", "low": "🟢"
+    }.get(f.severity, "")
+    with st.expander(
+        f"{severity_emoji} [{f.severity.upper()}] {f.file_path} — {f.failure_count} failure(s)"
+    ):
         for r in f.reasons:
             st.markdown(f"- {r}")
 
@@ -149,7 +171,13 @@ for it in report.iteration_timeline:
 
 st.divider()
 
+# ── Final assessment ──────────────────────────────────────────────────────────
+st.subheader("🎯 Final Assessment")
+fa = report.final_assessment
+st.markdown(f"**{fa.summary}**")
+
+st.divider()
+
 # ── Raw JSON ──────────────────────────────────────────────────────────────────
 with st.expander("🗂️ Raw JSON"):
     st.json(report.model_dump())
-    

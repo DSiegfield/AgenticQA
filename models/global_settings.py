@@ -122,10 +122,10 @@ class GlobalSettings(BaseModel):
     llm_configs: Dict[str, LLMConfig] = Field(
         default_factory=lambda: {
             "dev_llm": LLMConfig(temperature=0.2),
-            "refactor_llm": LLMConfig(icon="🛠️", max_tokens=384000, temperature=0.1),
+            "refactor_llm": LLMConfig(icon="🛠️", max_tokens=12000, temperature=0.1),
             "hacker_llm": LLMConfig(icon="🧑‍💻", temperature=0.8),
             "judge_llm": LLMConfig(icon="🧑‍⚖️", temperature=0.0),
-            "test_writer_llm": LLMConfig(icon="🧪", max_tokens=384000, temperature=0.3)
+            "test_writer_llm": LLMConfig(icon="🧪", max_tokens=12000, temperature=0.3)
         }
     )
     max_iterations: int = Field(int(os.getenv("MAX_ITERATIONS", 5)), ge=1, le=50)

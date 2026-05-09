@@ -1,5 +1,7 @@
 
 from langchain_core.messages import HumanMessage
+
+from models.models import HistoryRecord
 from models.responses import RefactorPlan
 from state import QAState
 from utils.workspace import read_file, apply_patch
@@ -17,6 +19,9 @@ Project structure:
 Apply the following changes:
 {instructions}
 
+Your Past Refactors (if any):
+{past_refactors}
+
 Rules:
 - Use read_file ONLY if you need to verify the exact current content of a file before patching
 - Call apply_patch for ALL files that need changes — do not stop after the first patch
@@ -30,12 +35,16 @@ Rules:
 
 CRITICAL:
 - You MUST call apply_patch if any fix is required
+- If is already fixed do not call apply_patch
 - If you identify a fix but do not call apply_patch → this is a failure
 - Do NOT return a summary unless at least one patch was applied
 """
 
 def refactor_execute(state: QAState):
     plan: RefactorPlan = state.current_refactor_plan
+
+    past_refactors = [x.diff for x in state.history if isinstance(x,HistoryRecord)]
+
     if not plan:
         return {}
 
@@ -53,6 +62,7 @@ def refactor_execute(state: QAState):
             workspace=str(state.workspace),
             tree=state.project_tree,
             instructions=instructions,
+            past_refactors=past_refactors if len(past_refactors) > 0 else "First Refactor, No past refactors found",
         ))
 
         messages = [initial]

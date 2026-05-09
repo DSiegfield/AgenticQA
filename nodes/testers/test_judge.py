@@ -97,16 +97,37 @@ JUDGE_PROMPT = """
     """
 
 EXTRACT_LESSON_PROMPT = """
-    You are a QA knowledge engineer.
-    A test file failed with the following diagnosis:
+You are a QA knowledge engineer.
 
-    {diagnosis}
+Diagnosis:
+{diagnosis}
 
-    Extract a single, reusable lesson from this failure.
-    Be concrete and specific — pattern should be a short name,
-    mistake should say exactly what was wrong,
-    fix should say exactly what to use instead.
-    """
+Extract ONE reusable lesson.
+
+STRICT RULES:
+
+- MUST generalize beyond this project
+- NEVER mention:
+  - concrete endpoint paths (/token, /auth, etc)
+  - file names
+  - route names
+  - project-specific identifiers
+  - exact code symbols
+
+A lesson must describe:
+
+1. The general failure pattern
+2. Why it happens
+3. The reusable fix strategy
+
+Bad example:
+- "Use /auth/token instead of /token"
+
+Good example:
+- "Validate mounted route prefixes before hardcoding authentication endpoints"
+
+Return concise structured output.
+"""
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────

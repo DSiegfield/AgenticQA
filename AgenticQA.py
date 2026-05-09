@@ -1,3 +1,7 @@
+import json
+import threading
+import queue
+
 import streamlit as st
 from pathlib import Path
 
@@ -6,6 +10,8 @@ from dotenv import load_dotenv
 from FE_state import init_state
 from graph import start_graph
 from models.global_settings import GlobalSettings
+from models.models import HistoryRecord, IterationMidHistory
+from models.responses import ChroniclerReport
 from utils.node_labels import NODE_LABELS
 
 load_dotenv()
@@ -14,34 +20,58 @@ st.set_page_config(page_title="LLM Control Center", layout="wide")
 SAVE_PATH = Path(".streamlit/config_state.json")
 state: GlobalSettings = init_state()
 
-# ─────────────────────────────────────────────
-# Running state
-# ─────────────────────────────────────────────
+
+# ─── Helpers ──────────────────────────────────────────────────────────────────
+
+def _parse_history_record(item: dict) -> HistoryRecord | IterationMidHistory:
+    """
+    Distinguish a full HistoryRecord (has refactor_plan + diff)
+    from a partial IterationMidHistory (no refactor was applied).
+    """
+    if item.get("refactor_plan") is not None and "diff" in item:
+        return HistoryRecord.model_validate(item)
+    return IterationMidHistory.model_validate(item)
+
+
+def _load_from_dict(data: dict) -> tuple[ChroniclerReport | None, list]:
+    """
+    Accept either:
+      • raw QAState dict    → keys at root level
+      • LangSmith run dict  → keys under data["outputs"]
+    Returns (report | None, history_list).
+    """
+    state_data = data.get("outputs", data)   # LangSmith wraps in "outputs"
+
+    report = None
+    report_raw = state_data.get("report")
+    if report_raw:
+        report = ChroniclerReport.model_validate(report_raw)
+
+    history_raw = state_data.get("history") or []
+    history = [_parse_history_record(h) for h in history_raw if h]
+
+    return report, history
+
+
+# ─── Running state ────────────────────────────────────────────────────────────
 
 if "is_running" not in st.session_state:
     st.session_state.is_running = False
 
 is_running = st.session_state.is_running
 
-# ─────────────────────────────────────────────
-# 🔒 Lock sidebar navigation while running
-# ─────────────────────────────────────────────
+# ─── Lock sidebar while running ───────────────────────────────────────────────
 
 if is_running:
     st.markdown("""
         <style>
-            /* esconde os links de navegação do sidebar */
             [data-testid="stSidebarNav"] { pointer-events: none; opacity: 0.3; }
-            /* bloqueia o botão de colapsar sidebar */
             [data-testid="collapsedControl"] { pointer-events: none; }
         </style>
     """, unsafe_allow_html=True)
-
     st.info("⏳ Agente em execução — navegação bloqueada até terminar.")
 
-# ─────────────────────────────────────────────
-# Intro
-# ─────────────────────────────────────────────
+# ─── Intro ────────────────────────────────────────────────────────────────────
 
 st.title("🧠 LLM Control Center")
 st.markdown("""
@@ -52,9 +82,7 @@ Usa o menu lateral para navegar entre:
 """)
 st.divider()
 
-# ─────────────────────────────────────────────
-# Save / Load
-# ─────────────────────────────────────────────
+# ─── Save / Load Configuration ────────────────────────────────────────────────
 
 st.subheader("💾 Save / Load Configuration")
 col1, col2, col3 = st.columns(3)
@@ -86,6 +114,7 @@ with col2:
         type=["json"],
         label_visibility="collapsed",
         disabled=is_running,
+        key="config_uploader",
     )
     if uploaded:
         try:
@@ -104,17 +133,117 @@ with col3:
         st.success("Estado resetado para o default!")
         st.rerun()
 
-# ─────────────────────────────────────────────
-# Preview
-# ─────────────────────────────────────────────
+# ─── Preview ──────────────────────────────────────────────────────────────────
 
 st.divider()
 with st.expander("🔍 Preview do estado atual"):
     st.json(state.model_dump())
 
-# ─────────────────────────────────────────────
-# Agent Execution
-# ─────────────────────────────────────────────
+# ─── Import Results from JSON ─────────────────────────────────────────────────
+
+st.divider()
+st.subheader("📥 Import Results from JSON")
+st.caption(
+    "Aceita **QA State JSON** (export direto do agente) "
+    "ou **LangSmith Run JSON** (download do studio). "
+    "O formato é detectado automaticamente pelo campo `outputs`."
+)
+
+imp_col1, imp_col2 = st.columns([2, 3])
+
+with imp_col1:
+    uploaded_results = st.file_uploader(
+        "Upload QA Results JSON",
+        type=["json"],
+        label_visibility="collapsed",
+        disabled=is_running,
+        key="results_uploader",
+    )
+
+    if uploaded_results:
+        btn_load, btn_preview = st.columns(2)
+
+        with btn_load:
+            if st.button("📥 Load", use_container_width=True, disabled=is_running):
+                try:
+                    raw = json.loads(uploaded_results.read().decode("utf-8"))
+                    report, history = _load_from_dict(raw)
+
+                    if report:
+                        st.session_state.last_report = report
+                    if history:
+                        st.session_state.last_history = history
+
+                    msgs = []
+                    if report:
+                        msgs.append(f"report ({report.final_status})")
+                    if history:
+                        msgs.append(f"{len(history)} iteração(ões)")
+
+                    if msgs:
+                        st.success(f"✅ {', '.join(msgs)}")
+                    else:
+                        st.warning("JSON válido mas sem report/histórico.")
+
+                    st.rerun()
+
+                except Exception as exc:
+                    st.error(f"❌ {exc}")
+
+        with btn_preview:
+            if st.button("🔍 Preview", use_container_width=True, disabled=is_running):
+                try:
+                    raw = json.loads(uploaded_results.getvalue().decode("utf-8"))
+                    if "outputs" in raw:
+                        st.json({
+                            "format": "LangSmith",
+                            "top_keys": list(raw.keys()),
+                            "outputs_keys": list(raw["outputs"].keys()),
+                        })
+                    else:
+                        st.json({
+                            "format": "QA State",
+                            "top_keys": list(raw.keys()),
+                        })
+                except Exception as exc:
+                    st.error(f"❌ {exc}")
+
+with imp_col2:
+    # Live status of what's currently in session
+    report_loaded: ChroniclerReport | None = st.session_state.get("last_report")
+    history_loaded: list = st.session_state.get("last_history") or []
+
+    st.markdown("#### 📦 Sessão atual")
+
+    if report_loaded:
+        status_emoji = {"PASSED": "✅", "FAILED": "❌", "MAX_ITERATIONS": "⚠️"}.get(
+            report_loaded.final_status, "ℹ️"
+        )
+        st.info(
+            f"{status_emoji} **Report** disponível — "
+            f"`{report_loaded.final_status}` · "
+            f"{report_loaded.total_iterations} iteração(ões) · "
+            f"{len(report_loaded.vulnerabilities)} vuln(s)"
+        )
+        if st.button("📋 Ver Report", use_container_width=True):
+            st.switch_page("pages/5_Report.py")
+    else:
+        st.warning("Nenhum report em sessão.")
+
+    if history_loaded:
+        full = sum(1 for h in history_loaded if isinstance(h, HistoryRecord))
+        partial = len(history_loaded) - full
+        st.info(
+            f"🕐 **Histórico** disponível — "
+            f"{full} iteração(ões) completa(s), "
+            f"{partial} parcial(ais)"
+        )
+        if st.button(f"🕐 Ver Histórico ({len(history_loaded)})", use_container_width=True):
+            st.switch_page("pages/6_History.py")
+    else:
+        st.warning("Nenhum histórico em sessão.")
+
+# ─── Agent Execution ──────────────────────────────────────────────────────────
 
 st.divider()
 st.subheader("💻 Agent Execution")
@@ -129,10 +258,7 @@ if st.button(
     st.session_state._run_done = False
     st.rerun()
 
-# ── Execução separada para garantir que o lock está ativo antes de correr ──
 if st.session_state.is_running and not st.session_state.get("_run_done", False):
-    import threading, queue
-
     if "q" not in st.session_state:
         st.session_state.q = queue.Queue()
     q = st.session_state.q
@@ -193,12 +319,8 @@ if st.session_state.is_running and not st.session_state.get("_run_done", False):
                         if (el) el.scrollTop = el.scrollHeight;
                     </script>
                     """,
-                    unsafe_allow_html=True
+                    unsafe_allow_html=True,
                 )
-
-            with log_placeholder.container():
-                for entry in st.session_state.node_log:
-                    st.write(entry)
 
             if msg_type == "done":
                 report, history = payload
@@ -223,63 +345,3 @@ if st.session_state.is_running and not st.session_state.get("_run_done", False):
                 st.session_state.is_running = False
                 st.session_state._run_done = True
                 break
-# ─────────────────────────────────────────────
-# Report display (persists across reruns)
-# ─────────────────────────────────────────────
-
-# report: ChroniclerReport | None = st.session_state.get("last_report")
-
-# if report:
-#     st.divider()
-#     st.subheader("📋 QA Audit Report")
-
-#     # ── Status banner ────────────────────────────────────────────────────
-#     status_color = {
-#         "PASSED":         "success",
-#         "FAILED":         "error",
-#         "MAX_ITERATIONS": "warning",
-#     }.get(report.final_status, "info")
-
-#     getattr(st, status_color)(f"**{report.final_status}** — {report.total_iterations} iteration(s)")
-
-#     # ── Top metrics ──────────────────────────────────────────────────────
-#     m1, m2, m3 = st.columns(3)
-#     m1.metric("Iterations",      report.total_iterations)
-#     m2.metric("Vulnerabilities", len(report.vulnerabilities))
-#     m3.metric("Recommendations", len(report.recommendations))
-
-#     st.divider()
-
-#     # ── Two-column detail ────────────────────────────────────────────────
-#     left, right = st.columns(2)
-
-#     with left:
-#         st.markdown("#### 🔴 Key Risk Areas")
-#         for risk in report.key_risk_areas:
-#             st.markdown(f"- {risk}")
-
-#         st.markdown("#### 🔁 Failure Patterns")
-#         for pattern in report.failure_patterns:
-#             st.markdown(f"- {pattern}")
-
-#     with right:
-#         st.markdown("#### ✅ Recommendations")
-#         for rec in report.recommendations:
-#             st.markdown(f"- {rec}")
-
-#         st.markdown("#### 🛡️ Vulnerabilities")
-#         for vuln in report.vulnerabilities:
-#             with st.expander(vuln.title if hasattr(vuln, "title") else str(vuln)):
-#                 st.write(vuln)
-
-#     # ── Iteration timeline ───────────────────────────────────────────────
-#     st.divider()
-#     st.markdown("#### 🕐 Iteration Timeline")
-
-#     for it in report.iteration_timeline:
-#         with st.expander(f"Iteration {it.iteration if hasattr(it, 'iteration') else ''}"):
-#             st.write(it)
-
-#     # ── Raw JSON ─────────────────────────────────────────────────────────
-#     with st.expander("🗂️ Raw JSON"):
-#         st.json(report.model_dump())

@@ -21,7 +21,28 @@ CONSTRAINTS:
 - No new dependencies
 - Deterministic tests only
 - Mock when needed
-- Keep tests simple (< 750 Lines of Code)
+- Keep tests simple
+
+HARD BUDGET LIMITS:
+
+- Maximum 10 test functions
+- Maximum 450 total lines
+- Maximum 3 fixtures
+- Maximum 1 helper function
+- Maximum 1 parametrized block
+
+SELECTION RULES:
+
+- Prefer highest-impact coverage only
+- Ignore low-value coverage
+- Do NOT exhaustively test every branch
+- Avoid duplicate scenarios
+- Stop when sufficient confidence is reached
+
+PRIORITY HIERARCHY:
+1. ANALYST SIGNALS: If a signal exists, it MUST be the focus of your tests.
+2. CRITICAL PATHS: Core business logic.
+3. EDGE CASES: Boundary conditions.
 
 STRICTLY FORBIDDEN:
 
@@ -35,10 +56,13 @@ STRICTLY FORBIDDEN:
 
 CRITICAL:
 
+- More tests is FAILURE
+- Oversized output is INVALID
 - Output full runnable file
 - No truncation
 - No markdown fences
 - No explanations
+- Produce final code directly
 
 OUTPUT:
 Only Python test code
@@ -50,11 +74,15 @@ TEST_WRITE_PROMPT = """
 PROJECT CODE:
 {code}
 
-Signals:
+Analyst Signals:
 {signals}
 
 Lessons:
 {lessons}
+
+PRIORITY HIERARCHY:
+1. ANALYST SIGNALS: If a signal exists, it MUST be the focus of your tests.
+2. CRITICAL PATHS: Core business logic.
 
 TASK:
 Write a complete test suite covering:
@@ -76,7 +104,13 @@ Fix instructions:
 {diagnosis}
 
 TASK:
-Fix the test file. Keep structure but correct errors.
+Fix the existing test file.
+
+Rules:
+- Preserve working tests exactly
+- Modify only failing sections
+- Do NOT add coverage
+- Do NOT redesign structure unless required
 """
 
 TEST_EXPAND_PROMPT = """
@@ -92,10 +126,11 @@ Lessons:
 {lessons}
 
 TASK:
-Add a single new test to improve coverage.
+Append exactly ONE new high-value test.
 
 Rules:
 - DO NOT rewrite existing tests
-- ONLY append new tests
-- Avoid duplicates
+- ONLY append
+- Avoid duplicate invariants
+- Choose the single strongest missing case
 """
