@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from FE_state import init_state
 from graph import start_graph
 from models.global_settings import GlobalSettings
+from utils.node_labels import NODE_LABELS
 
 load_dotenv()
 st.set_page_config(page_title="LLM Control Center", layout="wide")
@@ -130,21 +131,98 @@ if st.button(
 
 # ── Execução separada para garantir que o lock está ativo antes de correr ──
 if st.session_state.is_running and not st.session_state.get("_run_done", False):
-    with st.spinner("O Agente está a processar..."):
+    import threading, queue
+
+    if "q" not in st.session_state:
+        st.session_state.q = queue.Queue()
+    q = st.session_state.q
+
+    def run():
         try:
-            report, history = start_graph()
-            st.session_state.last_report = report
-            st.session_state.last_history = history
+            report, history = start_graph(
+                config=state,
+                on_node=lambda n, i: q.put(("node", (n, i))),
+            )
+            q.put(("done", (report, history)))
         except Exception as e:
-            st.error(f"Erro na execução do Grafo: {e}")
-            st.session_state.last_report = None
-        finally:
-            st.session_state.is_running = False
-            st.session_state._run_done = True
-            if st.session_state.last_report:
-                st.switch_page("pages/5_Report.py")  # ← redirect
-            else:
-                st.rerun()
+            q.put(("error", str(e)))
+
+    if "agent_thread" not in st.session_state:
+        st.session_state.node_log = []
+        t = threading.Thread(target=run, daemon=True)
+        st.session_state.agent_thread = t
+        t.start()
+
+    with st.status("Agente a correr...", expanded=True) as run_status:
+        log_placeholder = st.empty()
+
+        while True:
+            try:
+                msg_type, payload = q.get()
+            except queue.Empty:
+                st.error("⏱️ Timeout.")
+                break
+
+            if msg_type == "node":
+                node_name, iteration = payload
+                label = NODE_LABELS.get(node_name, f"⚙️ {node_name}")
+                call_num = len(st.session_state.node_log) + 1
+                st.session_state.node_log.append(f"#{call_num}  🔁 iter {iteration}  —  {label}")
+
+            with log_placeholder.container():
+                rows = "\n".join(
+                    f"<div style='padding:3px 0;border-bottom:1px solid #2e2e2e'>{entry}</div>"
+                    for entry in st.session_state.node_log
+                )
+                st.markdown(
+                    f"""
+                    <div style="
+                        height: 300px;
+                        overflow-y: auto;
+                        background: #1e1e1e;
+                        border-radius: 6px;
+                        padding: 10px;
+                        font-family: monospace;
+                        font-size: 0.85rem;
+                        color: #d4d4d4;
+                    " id="node-log">
+                    {rows}
+                    </div>
+                    <script>
+                        var el = document.getElementById('node-log');
+                        if (el) el.scrollTop = el.scrollHeight;
+                    </script>
+                    """,
+                    unsafe_allow_html=True
+                )
+
+            with log_placeholder.container():
+                for entry in st.session_state.node_log:
+                    st.write(entry)
+
+            if msg_type == "done":
+                report, history = payload
+                st.session_state.last_report = report
+                st.session_state.last_history = history
+                run_status.update(label="✅ Concluído!", state="complete")
+                del st.session_state["agent_thread"]
+                del st.session_state["q"]
+                st.session_state.is_running = False
+                st.session_state._run_done = True
+                if report:
+                    st.switch_page("pages/5_Report.py")
+                else:
+                    st.rerun()
+                break
+
+            elif msg_type == "error":
+                st.error(f"❌ Erro: {payload}")
+                run_status.update(label="❌ Erro na execução", state="error")
+                del st.session_state["agent_thread"]
+                del st.session_state["q"]
+                st.session_state.is_running = False
+                st.session_state._run_done = True
+                break
 # ─────────────────────────────────────────────
 # Report display (persists across reruns)
 # ─────────────────────────────────────────────

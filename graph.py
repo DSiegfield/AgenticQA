@@ -9,6 +9,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 
 from FE_state import init_state
 from llm import LLMChats
+from models.global_settings import GlobalSettings
 from state import QAState
 from nodes import *
 from nodes.routers import route_refactor_execute, route_error_analyst, route_after_arbitrator, route_after_test_judge, \
@@ -159,10 +160,11 @@ builder.add_edge("chronicler",       END)
 # Entry point
 # ─────────────────────────────────────────────
 
-def start_graph():
+def start_graph(config: GlobalSettings = None, on_node=None):
     os.makedirs("data", exist_ok=True)
 
-    config = init_state()
+    if config is None:
+        config = init_state()
     sandbox = config.sandbox
 
     workspace = create_workspace(
@@ -207,11 +209,29 @@ def start_graph():
 
     with SqliteSaver.from_conn_string("data/checkpoints.db") as memory:
         graph = builder.compile(checkpointer=memory)
-        result = graph.invoke(state, config=run_config, print_mode="updates")
+
+        current_iteration = 0
+        for chunk in graph.stream(state, config=run_config):
+            node_name = next(iter(chunk))
+            node_state = chunk[node_name]
+
+            if isinstance(node_state, dict):
+                raw_iter = node_state.get("iteration")
+            else:
+                raw_iter = getattr(node_state, "iteration", None)
+
+            if raw_iter is not None and raw_iter > 0:
+                current_iteration = raw_iter
+
+            if on_node:
+                on_node(node_name, current_iteration)
+
+        # ← estado final completo, não o último chunk
+        final_snapshot = graph.get_state(run_config)
+        result = final_snapshot.values
 
     final_state = QAState(**result)
     save_run(state=final_state)
-
     return result.get("report"), result.get("history", [])
 
 

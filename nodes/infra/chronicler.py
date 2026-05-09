@@ -66,6 +66,7 @@ def chronicler(state: QAState):
     response = structured_llm.invoke(prompt)
 
     return {
-        "report": response
+        "report": response,
+        "history": state.history + [state.current_mid_history],
     }
 
