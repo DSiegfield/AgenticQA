@@ -10,9 +10,9 @@ Ao contrário das pipelines de CI tradicionais, este sistema gera testes adversa
 >
 > - ✅ Funcional com **DeepSeek-v4-pro** (com fixes na configuração interna)
 > - ✅ Funcional com modelos de **Ollama** treinados para código e tool calling
-> - ❌ **OpenAI** tem problemas com tool calling — ainda não funcional
 > - ⚠️ Apenas o modo de análise **`Lean`** está funcional neste momento
 > - ⚠️ Para usar o LangSmith é necessário copiar o state.json, e o modelo e provider tem de estar configurados imperativamente no .env file.
+> - ❌ **OpenAI** tem problemas com tool calling — ainda não funcional
 > - 🔧 Existem ainda fixes pendentes a realizar
 ---
 
