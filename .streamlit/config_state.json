@@ -1,10 +1,10 @@
 {
   "sandbox": {
     "engine": "Podman",
-    "image": "arena-auto:22c3d68200bf",
+    "image": "arena-pytest",
     "timeout": 60,
-    "source_code_path": "/home/dsantos/dev/marketapi_v2",
-    "workspace_path": "/home/dsantos/dev/QAWorkspaces"
+    "source_code_path": "/home/projeto",
+    "workspace_path": "/home/qa-workspace"
   },
   "llm_configs": {
     "dev_llm": {
